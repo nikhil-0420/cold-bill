@@ -59,13 +59,23 @@ export default function App() {
     };
   }, []);
 
-  const refreshDetailAndInvoice = useCallback(async (id, day) => {
+  const pickInitialDay = (shipment) => {
+    const flagged = shipment?.days?.find(
+      (d) => d.state === 'out_of_range' || d.state === 'provisional'
+    );
+    return flagged ? flagged.day : 1;
+  };
+
+  const refreshDetailAndInvoice = useCallback(async (id, day = null) => {
     const shipment = await api.getShipment(id);
     setSelectedShipment(shipment);
 
+    const targetDay = day ?? pickInitialDay(shipment);
+    setSelectedDay(targetDay);
+
     setLoadingReadings(true);
     try {
-      const readings = await api.getReadings(id, day);
+      const readings = await api.getReadings(id, targetDay);
       setReadingsPayload(readings);
     } finally {
       setLoadingReadings(false);
@@ -87,14 +97,13 @@ export default function App() {
   const handleSelectShipment = async (id) => {
     setError(null);
     setSelectedId(id);
-    setSelectedDay(1);
     setSelectedShipment(null);
     setReadingsPayload(null);
     setInvoice(null);
     setDisputeResult(null);
     setView('detail');
     try {
-      await refreshDetailAndInvoice(id, 1);
+      await refreshDetailAndInvoice(id);
     } catch (err) {
       setError(err.message);
     }
@@ -122,11 +131,10 @@ export default function App() {
       const created = await api.createShipment(scenario);
       setShipments((prev) => [created, ...prev]);
       setSelectedId(created.id);
-      setSelectedDay(1);
       setInvoice(null);
       setDisputeResult(null);
       setView('detail');
-      await refreshDetailAndInvoice(created.id, 1);
+      await refreshDetailAndInvoice(created.id);
     } catch (err) {
       setError(err.message);
     } finally {
