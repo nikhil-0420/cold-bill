@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, USE_MOCK } from './api.js';
+import { InvoicePanel } from './components/InvoicePanel.jsx';
 import { ShipmentDetail } from './components/ShipmentDetail.jsx';
 import { ShipmentList } from './components/ShipmentList.jsx';
+import { TemperatureChart } from './components/TemperatureChart.jsx';
 import './App.css';
 
 export default function App() {
@@ -9,9 +11,19 @@ export default function App() {
   const [shipments, setShipments] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
   const [creatingScenario, setCreatingScenario] = useState(null);
+
   const [selectedId, setSelectedId] = useState(null);
   const [selectedShipment, setSelectedShipment] = useState(null);
   const [selectedDay, setSelectedDay] = useState(1);
+
+  const [readingsPayload, setReadingsPayload] = useState(null);
+  const [loadingReadings, setLoadingReadings] = useState(false);
+
+  const [invoice, setInvoice] = useState(null);
+  const [loadingInvoice, setLoadingInvoice] = useState(false);
+  const [billing, setBilling] = useState(false);
+  const [finalizing, setFinalizing] = useState(false);
+
   const [error, setError] = useState(null);
 
   const loadShipments = useCallback(async () => {
@@ -42,16 +54,58 @@ export default function App() {
     };
   }, []);
 
+  const refreshDetailAndInvoice = useCallback(async (id, day) => {
+    const shipment = await api.getShipment(id);
+    setSelectedShipment(shipment);
+
+    setLoadingReadings(true);
+    try {
+      const readings = await api.getReadings(id, day);
+      setReadingsPayload(readings);
+    } finally {
+      setLoadingReadings(false);
+    }
+
+    if (shipment.status !== 'created') {
+      setLoadingInvoice(true);
+      try {
+        const inv = await api.getInvoicePreview(id);
+        setInvoice(inv);
+      } finally {
+        setLoadingInvoice(false);
+      }
+    } else {
+      setInvoice(null);
+    }
+  }, []);
+
   const handleSelectShipment = async (id) => {
     setError(null);
     setSelectedId(id);
     setSelectedDay(1);
+    setSelectedShipment(null);
+    setReadingsPayload(null);
+    setInvoice(null);
     setView('detail');
     try {
-      const data = await api.getShipment(id);
-      setSelectedShipment(data);
+      await refreshDetailAndInvoice(id, 1);
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const handleSelectDay = async (day) => {
+    if (!selectedId) return;
+    setError(null);
+    setSelectedDay(day);
+    setLoadingReadings(true);
+    try {
+      const readings = await api.getReadings(selectedId, day);
+      setReadingsPayload(readings);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoadingReadings(false);
     }
   };
 
@@ -62,15 +116,52 @@ export default function App() {
       const created = await api.createShipment(scenario);
       setShipments((prev) => [created, ...prev]);
       setSelectedId(created.id);
-      setSelectedShipment(created);
       setSelectedDay(1);
+      setInvoice(null);
       setView('detail');
+      await refreshDetailAndInvoice(created.id, 1);
     } catch (err) {
       setError(err.message);
     } finally {
       setCreatingScenario(null);
     }
   };
+
+  const handleBillShipment = async () => {
+    if (!selectedId) return;
+    setError(null);
+    setBilling(true);
+    try {
+      const updated = await api.billShipment(selectedId);
+      setSelectedShipment(updated);
+      setLoadingInvoice(true);
+      const inv = await api.getInvoicePreview(selectedId);
+      setInvoice(inv);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBilling(false);
+      setLoadingInvoice(false);
+    }
+  };
+
+  const handleFinalizeInvoice = async () => {
+    if (!selectedId) return;
+    setError(null);
+    setFinalizing(true);
+    try {
+      const finalized = await api.finalizeInvoice(selectedId);
+      setInvoice(finalized);
+      const updated = await api.getShipment(selectedId);
+      setSelectedShipment(updated);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setFinalizing(false);
+    }
+  };
+
+  const selectedDayData = selectedShipment?.days?.find((d) => d.day === selectedDay);
 
   return (
     <div className="app-shell">
@@ -94,6 +185,8 @@ export default function App() {
                 setView('shipments');
                 setSelectedId(null);
                 setSelectedShipment(null);
+                setInvoice(null);
+                loadShipments();
               }}
             >
               Shipments
@@ -133,18 +226,34 @@ export default function App() {
           <ShipmentDetail
             shipment={selectedShipment}
             selectedDay={selectedDay}
-            onSelectDay={setSelectedDay}
+            onSelectDay={handleSelectDay}
             onBack={() => {
               setView('shipments');
               setSelectedId(null);
               setSelectedShipment(null);
+              setInvoice(null);
               loadShipments();
             }}
-            onBill={() => {}}
-            billing={false}
+            onBill={handleBillShipment}
+            billing={billing}
             onDispute={() => {}}
             disputingDay={null}
-          />
+          >
+            <div className="detail-panels">
+              <TemperatureChart
+                dayData={selectedDayData}
+                readingsPayload={readingsPayload}
+                loading={loadingReadings}
+              />
+              <InvoicePanel
+                shipmentStatus={selectedShipment?.status}
+                invoice={invoice}
+                loading={loadingInvoice}
+                finalizing={finalizing}
+                onFinalize={handleFinalizeInvoice}
+              />
+            </div>
+          </ShipmentDetail>
         )}
       </main>
     </div>
