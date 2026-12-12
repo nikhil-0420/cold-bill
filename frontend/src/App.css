@@ -418,6 +418,17 @@
   gap: 4px;
 }
 
+.provisional-note {
+  background: #fef3c7;
+  border: 1px solid #f59e0b;
+  color: #92400e;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
 .detail-panels {
   display: grid;
   grid-template-columns: 1.35fr 1fr;

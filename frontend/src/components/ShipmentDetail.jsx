@@ -107,6 +107,12 @@ export function ShipmentDetail({
                 </div>
               </div>
 
+              {d.state === 'provisional' && (
+                <div className="provisional-note">
+                  No logger data yet, billed provisionally
+                </div>
+              )}
+
               <div style={{ marginTop: 'auto', paddingTop: 6 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   {d.disputed ? <StatusBadge value="disputed" /> : <span />}
