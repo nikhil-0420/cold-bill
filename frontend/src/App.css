@@ -582,3 +582,109 @@
   font-size: 0.95rem;
 }
 
+.dispute-result-card {
+  margin-bottom: 20px;
+  border-width: 2px;
+}
+
+.dispute-upheld {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.dispute-rejected {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.dispute-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.metric-box {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.metric-label {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.metric-value {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.replay-banner {
+  background: #eff6ff;
+  border: 2px solid #2563eb;
+  color: #1e3a8a;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.events-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.event-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.event-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.event-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.event-type {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.event-time {
+  font-size: 0.88rem;
+  color: #64748b;
+}
+
+.event-summary {
+  font-size: 0.98rem;
+  color: #1e293b;
+}
+
+.event-id {
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+

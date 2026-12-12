@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, USE_MOCK } from './api.js';
+import { DisputeResultPanel } from './components/DisputeResultPanel.jsx';
 import { InvoicePanel } from './components/InvoicePanel.jsx';
 import { ShipmentDetail } from './components/ShipmentDetail.jsx';
 import { ShipmentList } from './components/ShipmentList.jsx';
 import { TemperatureChart } from './components/TemperatureChart.jsx';
+import { WebhookFeed } from './components/WebhookFeed.jsx';
 import './App.css';
 
 export default function App() {
@@ -23,6 +25,9 @@ export default function App() {
   const [loadingInvoice, setLoadingInvoice] = useState(false);
   const [billing, setBilling] = useState(false);
   const [finalizing, setFinalizing] = useState(false);
+
+  const [disputingDay, setDisputingDay] = useState(null);
+  const [disputeResult, setDisputeResult] = useState(null);
 
   const [error, setError] = useState(null);
 
@@ -86,6 +91,7 @@ export default function App() {
     setSelectedShipment(null);
     setReadingsPayload(null);
     setInvoice(null);
+    setDisputeResult(null);
     setView('detail');
     try {
       await refreshDetailAndInvoice(id, 1);
@@ -118,6 +124,7 @@ export default function App() {
       setSelectedId(created.id);
       setSelectedDay(1);
       setInvoice(null);
+      setDisputeResult(null);
       setView('detail');
       await refreshDetailAndInvoice(created.id, 1);
     } catch (err) {
@@ -161,6 +168,22 @@ export default function App() {
     }
   };
 
+  const handleDisputeDay = async (day) => {
+    if (!selectedId) return;
+    setError(null);
+    setDisputingDay(day);
+    setSelectedDay(day);
+    try {
+      const result = await api.disputeDay(selectedId, day);
+      setDisputeResult(result);
+      await refreshDetailAndInvoice(selectedId, day);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDisputingDay(null);
+    }
+  };
+
   const selectedDayData = selectedShipment?.days?.find((d) => d.day === selectedDay);
 
   return (
@@ -186,10 +209,18 @@ export default function App() {
                 setSelectedId(null);
                 setSelectedShipment(null);
                 setInvoice(null);
+                setDisputeResult(null);
                 loadShipments();
               }}
             >
               Shipments
+            </button>
+            <button
+              type="button"
+              className={`nav-tab ${view === 'events' ? 'active' : ''}`}
+              onClick={() => setView('events')}
+            >
+              Live Webhooks
             </button>
           </nav>
           <span className={`mode-pill ${USE_MOCK ? 'mock' : 'live'}`}>
@@ -232,13 +263,18 @@ export default function App() {
               setSelectedId(null);
               setSelectedShipment(null);
               setInvoice(null);
+              setDisputeResult(null);
               loadShipments();
             }}
             onBill={handleBillShipment}
             billing={billing}
-            onDispute={() => {}}
-            disputingDay={null}
+            onDispute={handleDisputeDay}
+            disputingDay={disputingDay}
           >
+            <DisputeResultPanel
+              result={disputeResult}
+              onDismiss={() => setDisputeResult(null)}
+            />
             <div className="detail-panels">
               <TemperatureChart
                 dayData={selectedDayData}
@@ -255,6 +291,8 @@ export default function App() {
             </div>
           </ShipmentDetail>
         )}
+
+        {view === 'events' && <WebhookFeed onError={setError} />}
       </main>
     </div>
   );
