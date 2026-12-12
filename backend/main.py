@@ -1,6 +1,7 @@
 """ColdBill FastAPI backend."""
 
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 
 import stripe
@@ -11,13 +12,21 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from models import CreateShipmentRequest, InvoiceView, ReadingsResponse, Shipment
-from readings import SAFE_MAX, SAFE_MIN, classify_day
+from models import (
+    CreateShipmentRequest,
+    DisputeResult,
+    InvoiceView,
+    ReadingsResponse,
+    Shipment,
+    WebhookEvent,
+)
+from readings import SAFE_MAX, SAFE_MIN, classify_day, generate_backfill_day4
 from store import store
 from stripe_service import (
     create_customer_and_subscription,
     finalize_shipment_invoice,
     get_invoice_preview,
+    issue_dispute_credit_note,
     send_day_meter_event,
 )
 
@@ -163,6 +172,151 @@ def finalize_invoice(shipment_id: str) -> InvoiceView:
     shipment.stripe.hosted_invoice_url = view.hosted_invoice_url
     shipment.status = "invoiced"
     return view
+
+
+@api.post("/shipments/{shipment_id}/days/{day_num}/dispute", response_model=DisputeResult)
+def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
+    shipment = _require_shipment(shipment_id)
+    if day_num < 1 or day_num > 5:
+        raise ApiError(404, f"Unknown day {day_num} for shipment {shipment_id}")
+    if shipment.status != "invoiced" or not shipment.stripe.invoice_id:
+        raise ApiError(409, f"Cannot dispute shipment in status '{shipment.status}'")
+
+    day_obj = shipment.days[day_num - 1]
+    if day_obj.disputed:
+        raise ApiError(409, f"Day {day_num} has already been disputed")
+
+    before = day_obj.state
+
+    # Apply logger backfill for `gap` scenario day 4 when re-verifying
+    if shipment.scenario == "gap" and day_num == 4 and len(store.readings[shipment_id][4]) == 0:
+        store.readings[shipment_id][4] = generate_backfill_day4(store.start_dates[shipment_id])
+
+    day_readings = store.readings[shipment_id].get(day_num, [])
+    after, out_minutes, count = classify_day(day_readings)
+    day_obj.state = after
+    day_obj.out_of_range_minutes = out_minutes
+    day_obj.readings_count = count
+    day_obj.disputed = True
+
+    if day_obj.billed_as == "in_range" and after == "out_of_range":
+        reason_text = (
+            f"Logger backfill verified {out_minutes} min outside 2.0-8.0 C; "
+            "day flipped from in_range to out_of_range."
+        )
+        try:
+            cn = issue_dispute_credit_note(shipment, day_num, reason_text)
+        except stripe.StripeError as exc:
+            raise ApiError(502, f"Stripe credit note failed: {exc.user_message or str(exc)}") from exc
+        store.credit_notes[shipment_id].append(cn)
+        return DisputeResult(
+            outcome="upheld",
+            reason=reason_text,
+            day=day_num,
+            before=before,
+            after=after,
+            out_of_range_minutes=out_minutes or 0,
+            credit_note=cn,
+        )
+
+    reason_text = (
+        f"Re-verified raw readings ({out_minutes or 0} min outside 2.0-8.0 C); "
+        f"billed state '{day_obj.billed_as}' stands."
+    )
+    return DisputeResult(
+        outcome="rejected",
+        reason=reason_text,
+        day=day_num,
+        before=before,
+        after=after,
+        out_of_range_minutes=out_minutes or 0,
+        credit_note=None,
+    )
+
+
+def _summarize_stripe_event(event_type: str, obj: dict) -> str:
+    obj_id = obj.get("id", "")
+    if event_type == "invoice.finalized":
+        return f"Invoice {obj_id} finalized (amount_due={obj.get('amount_due', 0)} cents)"
+    if event_type == "invoice.paid":
+        return f"Invoice {obj_id} paid; shipment marked closed"
+    if event_type == "credit_note.created":
+        return f"Credit note {obj_id} created ({obj.get('amount', 0)} cents)"
+    if event_type == "invoice.payment_failed":
+        return f"Invoice {obj_id} payment failed"
+    return f"Stripe event {event_type} ({obj_id})"
+
+
+def _handle_stripe_event(event: dict | stripe.Event) -> bool:
+    ev = event.to_dict() if hasattr(event, "to_dict") else dict(event)
+    event_id = ev["id"]
+    event_type = ev["type"]
+    obj = ev.get("data", {}).get("object", {})
+    now_iso = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    summary = _summarize_stripe_event(event_type, obj)
+
+    if event_id in store.processed_event_ids:
+        store.events.append(
+            WebhookEvent(
+                id=event_id,
+                type=event_type,
+                received_at=now_iso,
+                summary=f"[DUPLICATE] {summary}",
+                duplicate=True,
+            )
+        )
+        return True
+
+    store.processed_event_ids.add(event_id)
+    store.raw_events[event_id] = ev
+
+    if event_type == "invoice.paid":
+        inv_id = obj.get("id")
+        for shp in store.shipments.values():
+            if shp.stripe.invoice_id == inv_id:
+                shp.status = "closed"
+
+    store.events.append(
+        WebhookEvent(
+            id=event_id,
+            type=event_type,
+            received_at=now_iso,
+            summary=summary,
+            duplicate=False,
+        )
+    )
+    return False
+
+
+@api.get("/events", response_model=list[WebhookEvent])
+def list_events() -> list[WebhookEvent]:
+    return list(reversed(store.events))
+
+
+@api.post("/events/{event_id}/replay")
+def replay_event(event_id: str) -> dict[str, bool]:
+    raw_event = store.raw_events.get(event_id)
+    if not raw_event:
+        raise ApiError(404, f"Unknown event: {event_id}")
+    duplicate = _handle_stripe_event(raw_event)
+    return {"duplicate": duplicate}
+
+
+@api.post("/webhooks/stripe")
+async def stripe_webhook(request: Request) -> dict[str, bool]:
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature", "")
+    webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET", "")
+    if not webhook_secret:
+        raise ApiError(500, "STRIPE_WEBHOOK_SECRET is not configured")
+
+    try:
+        event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
+    except (ValueError, stripe.SignatureVerificationError) as exc:
+        raise ApiError(400, f"Invalid Stripe webhook signature: {exc}") from exc
+
+    _handle_stripe_event(event)
+    return {"ok": True}
 
 
 app.include_router(api)

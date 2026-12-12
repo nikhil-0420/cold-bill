@@ -1,5 +1,6 @@
 """In-memory state store for ColdBill."""
 
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
@@ -20,12 +21,14 @@ class MemoryStore:
         self.start_dates: dict[str, datetime] = {}
         self.credit_notes: dict[str, list[CreditNote]] = {}
         self.events: list[WebhookEvent] = []
+        self.raw_events: dict[str, dict] = {}
         self.processed_event_ids: set[str] = set()
+        self.boot_id: str = uuid.uuid4().hex[:4]
         self._seq: int = 0
 
     def next_id(self) -> str:
         self._seq += 1
-        return f"shp_{self._seq:03d}"
+        return f"shp_{self.boot_id}_{self._seq:03d}"
 
     def create_shipment(self, scenario: ScenarioType, name: Optional[str] = None) -> Shipment:
         shp_id = self.next_id()

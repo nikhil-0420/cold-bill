@@ -79,7 +79,7 @@ def _ensure_catalog() -> CatalogIds:
             for p in prices.data
             if p.unit_amount == IN_RANGE_CENTS
             and p.recurring
-            and p.recurring.get("meter") == meter_in.id
+            and getattr(p.recurring, "meter", None) == meter_in.id
         ),
         None,
     )
@@ -102,7 +102,7 @@ def _ensure_catalog() -> CatalogIds:
             for p in prices.data
             if p.unit_amount == OUT_OF_RANGE_CENTS
             and p.recurring
-            and p.recurring.get("meter") == meter_out.id
+            and getattr(p.recurring, "meter", None) == meter_out.id
         ),
         None,
     )
@@ -174,7 +174,7 @@ def send_day_meter_event(
         },
         identifier=identifier,
         timestamp=int(time.time()),
-        idempotency_key=f"me-{identifier}",
+        idempotency_key=f"me-{RUN_ID}-{identifier}",
     )
     return ev.identifier
 
