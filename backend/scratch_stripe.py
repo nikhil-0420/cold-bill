@@ -12,14 +12,14 @@ from pathlib import Path
 import stripe
 from dotenv import load_dotenv
 
-ENV_PATH = Path(__file__).resolve().parent / ".env"
+ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
 
 api_key = os.getenv("STRIPE_SECRET_KEY", "")
 if not api_key or api_key == "sk_test_xxx" or not api_key.startswith("sk_test_"):
     raise SystemExit(
         f"Missing valid test STRIPE_SECRET_KEY in {ENV_PATH}. "
-        "Please add a real sk_test_... key to backend/.env before running."
+        "Please add a real sk_test_... key to .env before running."
     )
 
 stripe.api_key = api_key
@@ -90,6 +90,13 @@ def main() -> None:
     customer = stripe.Customer.create(
         name=f"Demo Importer ({run_id})",
         email=f"importer+{run_id}@example.com",
+        address={
+            "line1": "123 Harbor Way",
+            "city": "Boston",
+            "state": "MA",
+            "postal_code": "02110",
+            "country": "US",
+        },
         idempotency_key=f"m0-cust-{run_id}",
     )
     print(f"[4] Customer created: {customer.id}")
@@ -134,37 +141,52 @@ def main() -> None:
     )
     print(f"[6] MeterEvent out_of_range day 5: {ev_out.identifier}")
 
-    # Brief wait for async meter aggregation
-    time.sleep(2)
+    # Poll for async meter aggregation in Invoice.create_preview (can lag ~30-60s)
+    preview = None
+    start_t = time.time()
+    for attempt in range(30):
+        preview = stripe.Invoice.create_preview(
+            customer=customer.id,
+            subscription=subscription.id,
+        )
+        if preview.total > 0:
+            elapsed = time.time() - start_t
+            print(f"[7] Meter events appeared in preview after {elapsed:.1f}s (attempt {attempt + 1})")
+            break
+        time.sleep(2)
+    else:
+        elapsed = time.time() - start_t
+        print(f"[7] Preview still total=0 after {elapsed:.1f}s")
 
-    # 7. Invoice Preview
-    preview = stripe.Invoice.create_preview(
-        customer=customer.id,
-        subscription=subscription.id,
-    )
     print(
         f"[7] Invoice preview: total={preview.total}, amount_due={preview.amount_due}, "
         f"lines={len(preview.lines.data)}"
     )
+    for line in preview.lines.data:
+        print(f"    line: desc={line.description!r}, qty={line.quantity}, amount={line.amount}")
 
-    # 8. Create & Finalize Invoice (with metadata and footer)
+    # 8. Bill now via Subscription.cancel(invoice_now=True), attach description/metadata/footer, and finalize
     evidence_url = f"http://localhost:5173/shipments/demo-{run_id}/evidence"
-    draft_inv = stripe.Invoice.create(
-        customer=customer.id,
-        subscription=subscription.id,
-        collection_method="send_invoice",
-        days_until_due=30,
+    canceled_sub = stripe.Subscription.cancel(
+        subscription.id,
+        invoice_now=True,
+        idempotency_key=f"m0-sub-cancel-{run_id}",
+    )
+    draft_inv_id = canceled_sub.latest_invoice
+    stripe.Invoice.modify(
+        draft_inv_id,
+        description=f"Temperature-controlled shipment billing ({run_id})",
         metadata={"evidence_url": evidence_url},
         footer=f"Cold-chain logger evidence: {evidence_url}",
-        idempotency_key=f"m0-inv-create-{run_id}",
+        idempotency_key=f"m0-inv-mod-{run_id}",
     )
     final_inv = stripe.Invoice.finalize_invoice(
-        draft_inv.id,
+        draft_inv_id,
         idempotency_key=f"m0-inv-fin-{run_id}",
     )
     print(
         f"[8] Invoice finalized: {final_inv.id}, status={final_inv.status}, "
-        f"total={final_inv.total}, hosted_url={final_inv.hosted_invoice_url}"
+        f"total={final_inv.total}, amount_due={final_inv.amount_due}, hosted_url={final_inv.hosted_invoice_url}"
     )
 
     # 9. Credit Note (for 30.00 USD = 3000 cents)
