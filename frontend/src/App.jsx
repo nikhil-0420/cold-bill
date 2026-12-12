@@ -291,6 +291,7 @@ export default function App() {
               />
               <InvoicePanel
                 shipmentStatus={selectedShipment?.status}
+                stripe={selectedShipment?.stripe}
                 invoice={invoice}
                 loading={loadingInvoice}
                 finalizing={finalizing}

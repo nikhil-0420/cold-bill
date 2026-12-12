@@ -6,6 +6,7 @@ function formatUsd(cents) {
 
 export function InvoicePanel({
   shipmentStatus,
+  stripe,
   invoice,
   loading,
   finalizing,
@@ -44,7 +45,23 @@ export function InvoicePanel({
   return (
     <div className="card">
       <div className="panel-header">
-        <h3 className="panel-title">Stripe Invoice</h3>
+        <div>
+          <h3 className="panel-title">Stripe Invoice</h3>
+          {(stripe?.customer_id || stripe?.invoice_id) && (
+            <div
+              style={{
+                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+                fontSize: '0.82rem',
+                color: '#475569',
+                marginTop: 4,
+              }}
+            >
+              {stripe?.customer_id && <span>Customer: {stripe.customer_id}</span>}
+              {stripe?.customer_id && stripe?.invoice_id && <span> &middot; </span>}
+              {stripe?.invoice_id && <span>Invoice: {stripe.invoice_id}</span>}
+            </div>
+          )}
+        </div>
         <StatusBadge value={invoice.status} />
       </div>
 
