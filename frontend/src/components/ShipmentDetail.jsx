@@ -107,23 +107,30 @@ export function ShipmentDetail({
                 </div>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: 6, gap: 8 }}>
-                {d.disputed ? <StatusBadge value="disputed" /> : <span />}
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  disabled={!canDispute || d.disputed || disputingDay === d.day}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDispute(d.day);
-                  }}
-                >
-                  {disputingDay === d.day
-                    ? 'Disputing...'
-                    : d.disputed
-                      ? 'Disputed'
-                      : 'Dispute'}
-                </button>
+              <div style={{ marginTop: 'auto', paddingTop: 6 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  {d.disputed ? <StatusBadge value="disputed" /> : <span />}
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={!canDispute || d.disputed || disputingDay === d.day}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDispute(d.day);
+                    }}
+                  >
+                    {disputingDay === d.day
+                      ? 'Disputing...'
+                      : d.disputed
+                        ? 'Disputed'
+                        : 'Dispute'}
+                  </button>
+                </div>
+                {!canDispute && !d.disputed && (
+                  <div style={{ fontSize: '0.8rem', color: '#64748b', textAlign: 'right', marginTop: 4 }}>
+                    Bill the shipment first
+                  </div>
+                )}
               </div>
             </div>
           );
