@@ -63,6 +63,32 @@ export function TemperatureChart({ dayData, readingsPayload, loading }) {
     .map((r, i) => `${xFor(i).toFixed(1)},${yFor(r.temp_c).toFixed(1)}`)
     .join(' ');
 
+  const outReadings = readings.filter(
+    (r) => r.temp_c < safeMin || r.temp_c > safeMax
+  );
+  const aboveCount = outReadings.filter((r) => r.temp_c > safeMax).length;
+  const belowCount = outReadings.filter((r) => r.temp_c < safeMin).length;
+  const startWindow = outReadings[0]?.t.slice(11, 16);
+  const endWindow = outReadings[outReadings.length - 1]?.t.slice(11, 16);
+  const peakTemp =
+    outReadings.length > 0
+      ? aboveCount >= belowCount
+        ? Math.max(...outReadings.map((r) => r.temp_c))
+        : Math.min(...outReadings.map((r) => r.temp_c))
+      : null;
+
+  let summaryText = 'All readings in range';
+  if (outReadings.length > 0) {
+    const dir =
+      belowCount === 0
+        ? `above ${safeMax.toFixed(1)} °C`
+        : aboveCount === 0
+          ? `below ${safeMin.toFixed(1)} °C`
+          : `outside ${safeMin.toFixed(1)}–${safeMax.toFixed(1)} °C`;
+    const plural = outReadings.length === 1 ? 'reading' : 'readings';
+    summaryText = `${outReadings.length} ${plural} ${dir}, ${startWindow}–${endWindow}, peak ${peakTemp.toFixed(1)} °C`;
+  }
+
   const hovered = hoveredIdx !== null ? readings[hoveredIdx] : null;
   const yTicks = [minY, safeMin, 5, safeMax, maxY].filter(
     (v, idx, arr) => arr.indexOf(v) === idx
@@ -187,18 +213,12 @@ export function TemperatureChart({ dayData, readingsPayload, loading }) {
       </div>
 
       <div className="chart-readout">
-        {hovered ? (
-          <span>
-            <strong>{hovered.t.slice(11, 16)} UTC</strong>: {hovered.temp_c.toFixed(1)} °C{' '}
-            {hovered.temp_c < safeMin || hovered.temp_c > safeMax ? (
-              <strong style={{ color: '#dc2626' }}>(OUT OF RANGE)</strong>
-            ) : (
-              <strong style={{ color: '#166534' }}>(IN RANGE)</strong>
-            )}
-          </span>
-        ) : (
-          <span style={{ color: '#64748b' }}>
-            Hover over a point to inspect exact timestamp and temperature.
+        <span style={{ color: outReadings.length > 0 ? '#b91c1c' : '#166534', fontWeight: 700 }}>
+          {summaryText}
+        </span>
+        {hovered && (
+          <span style={{ marginLeft: 14, color: '#334155' }}>
+            &middot; {hovered.t.slice(11, 16)} UTC: <strong>{hovered.temp_c.toFixed(1)} °C</strong>
           </span>
         )}
       </div>
