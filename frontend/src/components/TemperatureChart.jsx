@@ -59,6 +59,21 @@ export function TemperatureChart({ dayData, readingsPayload, loading }) {
   const safeTopY = yFor(safeMax);
   const safeBottomY = yFor(safeMin);
 
+  const outWindows = [];
+  let spanStart = null;
+  readings.forEach((r, i) => {
+    const isOut = r.temp_c < safeMin || r.temp_c > safeMax;
+    if (isOut && spanStart === null) {
+      spanStart = i;
+    } else if (!isOut && spanStart !== null) {
+      outWindows.push([spanStart, i - 1]);
+      spanStart = null;
+    }
+  });
+  if (spanStart !== null) {
+    outWindows.push([spanStart, readings.length - 1]);
+  }
+
   const polylinePoints = readings
     .map((r, i) => `${xFor(i).toFixed(1)},${yFor(r.temp_c).toFixed(1)}`)
     .join(' ');
@@ -132,6 +147,23 @@ export function TemperatureChart({ dayData, readingsPayload, loading }) {
             fill="#dcfce7"
             opacity="0.85"
           />
+
+          {/* Out-of-range time window shading */}
+          {outWindows.map(([startIdx, endIdx]) => {
+            const x1 = xFor(Math.max(0, startIdx - 0.35));
+            const x2 = xFor(Math.min(readings.length - 1, endIdx + 0.35));
+            return (
+              <rect
+                key={`${startIdx}-${endIdx}`}
+                x={x1}
+                y={padTop}
+                width={Math.max(8, x2 - x1)}
+                height={plotH}
+                fill="#fecaca"
+                opacity="0.45"
+              />
+            );
+          })}
 
           {/* Horizontal grid & Y labels */}
           {yTicks.map((val) => {
