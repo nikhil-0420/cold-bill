@@ -1,5 +1,10 @@
 import { StatusBadge } from './StatusBadge.jsx';
 
+const BILLED_AS_LABELS = {
+  in_range: 'In range',
+  out_of_range: 'Out of range',
+};
+
 export function ShipmentDetail({
   shipment,
   selectedDay,
@@ -85,7 +90,9 @@ export function ShipmentDetail({
               <div className="day-stats">
                 <div>
                   Billed as:{' '}
-                  <strong>{d.billed_as ? d.billed_as : 'Not billed'}</strong>
+                  <strong>
+                    {d.billed_as ? BILLED_AS_LABELS[d.billed_as] || d.billed_as : 'Not billed yet'}
+                  </strong>
                 </div>
                 <div>
                   Out-of-range:{' '}

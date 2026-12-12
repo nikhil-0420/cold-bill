@@ -1,6 +1,6 @@
 const LABELS = {
-  in_range: 'In Range',
-  out_of_range: 'Out of Range',
+  in_range: 'In range',
+  out_of_range: 'Out of range',
   provisional: 'Provisional',
   disputed: 'Disputed',
   created: 'Created',
