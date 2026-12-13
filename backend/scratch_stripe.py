@@ -1,7 +1,7 @@
-"""M0 scratch script to verify Stripe Billing Meters, metered prices,
+"""Sandbox exploration script (M0) to verify Stripe Billing Meters, metered prices,
 send_invoice subscription, meter events, invoice preview, finalize, and credit note.
 
-Loads STRIPE_SECRET_KEY strictly from backend/.env. Never logs the key.
+Loads STRIPE_SECRET_KEY from ../.env (one level above backend/). Never logs the key.
 """
 
 import os
