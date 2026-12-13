@@ -1,16 +1,28 @@
-# React + Vite
+# ColdBill Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+ColdBill is a usage-based billing dashboard for temperature-controlled shipments.
+Only shipment-days that stayed within the 2.0–8.0 °C safe band are billed at the full rate; out-of-range days are discounted, and provisional or disputed days can be re-verified against logger data to issue Stripe credit notes.
+It includes per-day temperature charts, Stripe invoice preview/finalization, and a live webhook feed with replay idempotency verification.
 
-Currently, two official plugins are available:
+## Setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+npm install
+```
 
-## React Compiler
+## Run
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm run dev
+```
 
-## Expanding the ESLint configuration
+The dev server runs on **port 5173** (`http://localhost:5173`).
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Environment Variables
+
+Copy `.env.example` to `.env` (or edit `.env`) to configure the API mode:
+
+- `VITE_USE_MOCK`: Set to `true` to run against the built-in local mock data store, or `false` to call the live FastAPI backend.
+- `VITE_API_URL`: Base URL for the backend API (defaults to `http://localhost:8000/api`).
+
+> **Note:** When `VITE_USE_MOCK=false`, the live API requires the FastAPI backend running on **port 8000**.
