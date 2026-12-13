@@ -21,11 +21,21 @@ pip install -r requirements.txt
 
 ## Running the Server
 
-Run from `backend/` (do **not** use `--reload` during demos, as shipment state is stored in memory):
+Run from `backend/` (do **not** use `--reload` during demos):
 
 ```bash
+cd backend
 uvicorn main:app --port 8000
 ```
+
+## Startup Behaviour, Persistence & Reset
+
+- **Seeding & Pre-billing:** If no saved state exists, startup seeds 3 demo shipments (`clean`, `excursion`, `gap`) and launches a background task to bill and finalize them in Stripe test mode so meter events are already aggregated for the demo.
+- **Persistence:** State is persisted to `backend/data/state.json` (gitignored via `backend/.gitignore`) and reloaded on restart. Existing Stripe IDs (`customer_id`, `subscription_id`, `invoice_id`) on each shipment are checked before creating anything, so restarts never create duplicate Stripe objects.
+- **Reset:** To reset to a fresh set of 3 seeded shipments, stop the server and delete `backend/data/state.json`:
+  ```bash
+  rm backend/data/state.json
+  ```
 
 ## Stripe Webhook Listener
 
