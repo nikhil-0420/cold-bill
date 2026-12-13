@@ -120,8 +120,75 @@ export function LandingPage() {
       <div className="landing-wrap">
         <section id="hero" className="hero-frame">
           <div className="hero-flutes" aria-hidden="true" />
-          <div className="hero-ribbon hero-ribbon--one" aria-hidden="true" />
-          <div className="hero-ribbon hero-ribbon--two" aria-hidden="true" />
+          <svg
+            className="hero-ribbons-svg"
+            viewBox="0 0 1440 820"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id="ribbonGradA" x1="0%" y1="0%" x2="100%" y2="35%">
+                <stop offset="0%" stopColor="#e8e0fb" stopOpacity="0.1" />
+                <stop offset="28%" stopColor="#ffffff" stopOpacity="0.95" />
+                <stop offset="56%" stopColor="#F64763" stopOpacity="0.92" />
+                <stop offset="100%" stopColor="#896EDE" stopOpacity="0.15" />
+              </linearGradient>
+              <linearGradient id="ribbonGradB" x1="0%" y1="10%" x2="100%" y2="25%">
+                <stop offset="0%" stopColor="#b8a6f0" stopOpacity="0.08" />
+                <stop offset="35%" stopColor="#e8e0fb" stopOpacity="0.92" />
+                <stop offset="68%" stopColor="#F64763" stopOpacity="0.88" />
+                <stop offset="100%" stopColor="#F64763" stopOpacity="0.05" />
+              </linearGradient>
+              <filter id="ribbonEdge" x="-10%" y="-20%" width="120%" height="140%">
+                <feGaussianBlur stdDeviation="2.5" />
+              </filter>
+              <filter id="ribbonHalo" x="-15%" y="-30%" width="130%" height="160%">
+                <feGaussianBlur stdDeviation="16" />
+              </filter>
+            </defs>
+
+            {/* Soft outer halo layer */}
+            <g className="hero-ribbon-group hero-ribbon-group--a" filter="url(#ribbonHalo)" opacity="0.52">
+              <path
+                d="M -80,145 Q 520,255 1520,470 L 1520,515 Q 520,290 -80,195 Z"
+                fill="url(#ribbonGradA)"
+              />
+            </g>
+            <g className="hero-ribbon-group hero-ribbon-group--b" filter="url(#ribbonHalo)" opacity="0.46">
+              <path
+                d="M -80,265 Q 620,225 1520,395 L 1520,432 Q 620,260 -80,305 Z"
+                fill="url(#ribbonGradB)"
+              />
+            </g>
+
+            {/* Crisp bright edge layer */}
+            <g className="hero-ribbon-group hero-ribbon-group--a" filter="url(#ribbonEdge)" opacity="0.95">
+              <path
+                d="M -80,152 Q 520,262 1520,478 L 1520,494 Q 520,276 -80,172 Z"
+                fill="url(#ribbonGradA)"
+              />
+              <path
+                d="M -80,152 Q 520,262 1520,478"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="2.5"
+                strokeOpacity="0.88"
+              />
+            </g>
+            <g className="hero-ribbon-group hero-ribbon-group--b" filter="url(#ribbonEdge)" opacity="0.92">
+              <path
+                d="M -80,272 Q 620,232 1520,402 L 1520,416 Q 620,246 -80,288 Z"
+                fill="url(#ribbonGradB)"
+              />
+              <path
+                d="M -80,272 Q 620,232 1520,402"
+                fill="none"
+                stroke="#ffffff"
+                strokeWidth="2.2"
+                strokeOpacity="0.82"
+              />
+            </g>
+          </svg>
           <div className="hero-orb" aria-hidden="true" />
 
           <Navbar variant="landing" />

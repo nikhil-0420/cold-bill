@@ -17,93 +17,68 @@
     radial-gradient(ellipse 85% 68% at 52% 45%, rgba(137, 110, 222, 0.48) 0%, rgba(54, 25, 104, 0.88) 54%, #150833 100%);
 }
 
-/* Fluted glass columns inside hero */
+/* Fluted glass columns inside hero (reduced contrast behind ribbons) */
 .hero-flutes {
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 1;
+  opacity: 0.65;
   background-image: repeating-linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.04) 0px,
-    rgba(255, 255, 255, 0.04) 1px,
-    rgba(184, 166, 240, 0.06) 3px,
-    rgba(16, 6, 42, 0.26) 15px,
-    rgba(10, 3, 28, 0.36) 27px,
-    rgba(255, 255, 255, 0.03) 29px
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    rgba(184, 166, 240, 0.04) 3px,
+    rgba(16, 6, 42, 0.20) 15px,
+    rgba(10, 3, 28, 0.28) 27px,
+    rgba(255, 255, 255, 0.02) 29px
   );
 }
 
-/* Flowing diagonal light ribbons */
-.hero-ribbon {
+/* Inline SVG curved light ribbons */
+.hero-ribbons-svg {
   position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
   z-index: 2;
-  border-radius: 999px;
-  filter: blur(18px);
+}
+
+.hero-ribbon-group--a {
   transform-origin: center;
+  animation: ribbonDriftA 34s ease-in-out infinite alternate;
 }
 
-.hero-ribbon--one {
-  width: 122%;
-  height: 145px;
-  top: 25%;
-  left: -14%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.0) 0%,
-    rgba(232, 224, 251, 0.88) 26%,
-    rgba(137, 110, 222, 0.65) 48%,
-    rgba(246, 71, 99, 0.92) 72%,
-    rgba(246, 71, 99, 0.0) 100%
-  );
-  transform: rotate(15deg);
-  opacity: 0.88;
-  animation: ribbonDriftA 30s ease-in-out infinite alternate;
-}
-
-.hero-ribbon--two {
-  width: 118%;
-  height: 115px;
-  top: 43%;
-  left: -8%;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.0) 0%,
-    rgba(232, 224, 251, 0.62) 28%,
-    rgba(137, 110, 222, 0.52) 52%,
-    rgba(246, 71, 99, 0.78) 78%,
-    rgba(246, 71, 99, 0.0) 100%
-  );
-  transform: rotate(18deg);
-  opacity: 0.68;
-  animation: ribbonDriftB 38s ease-in-out infinite alternate;
+.hero-ribbon-group--b {
+  transform-origin: center;
+  animation: ribbonDriftB 40s ease-in-out infinite alternate;
 }
 
 /* Lower-center Rose Red glowing orb */
 .hero-orb {
   position: absolute;
-  width: 440px;
-  height: 440px;
-  left: 46%;
-  bottom: 10%;
+  width: clamp(260px, 20vw, 380px);
+  height: clamp(260px, 20vw, 380px);
+  left: 45%;
+  bottom: 16%;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(246, 71, 99, 0.95) 0%, rgba(246, 71, 99, 0.48) 42%, rgba(246, 71, 99, 0) 74%);
-  filter: blur(52px);
+  background: radial-gradient(circle, rgba(246, 71, 99, 1) 0%, rgba(246, 71, 99, 0.82) 44%, rgba(246, 71, 99, 0.25) 64%, rgba(246, 71, 99, 0) 76%);
+  filter: blur(34px);
   pointer-events: none;
-  z-index: 2;
+  z-index: 3;
   animation: orbPulse 9s ease-in-out infinite alternate;
 }
 
 @keyframes ribbonDriftA {
-  0% { transform: rotate(15deg) translate3d(0, 0, 0); }
-  100% { transform: rotate(17deg) translate3d(24px, -14px, 0); }
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(18px, -10px, 0) scale(1.015); }
 }
 
 @keyframes ribbonDriftB {
-  0% { transform: rotate(18deg) translate3d(0, 0, 0); }
-  100% { transform: rotate(16deg) translate3d(-20px, 12px, 0); }
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-16px, 10px, 0) scale(1.015); }
 }
 
 @keyframes orbPulse {
