@@ -22,7 +22,13 @@ export function ShipmentDetail({
   }
 
   const canBill = shipment.status === 'created';
-  const canDispute = shipment.status === 'billed' || shipment.status === 'invoiced';
+  const canDispute = shipment.status === 'invoiced' || shipment.status === 'closed';
+  const disputeGateMessage =
+    shipment.status === 'created'
+      ? 'Bill the shipment first'
+      : shipment.status === 'billed'
+        ? 'Finalize the invoice first, then dispute a charge'
+        : null;
 
   return (
     <div>
@@ -63,6 +69,12 @@ export function ShipmentDetail({
           </button>
         </div>
       </div>
+
+      {disputeGateMessage && (
+        <div className="dispute-gate-notice" role="status">
+          {disputeGateMessage}
+        </div>
+      )}
 
       <div className="days-grid">
         {shipment.days.map((d) => {
@@ -145,11 +157,6 @@ export function ShipmentDetail({
                         : 'Dispute'}
                   </button>
                 </div>
-                {!canDispute && !d.disputed && (
-                  <div className="dispute-hint">
-                    Bill the shipment first
-                  </div>
-                )}
               </div>
             </div>
           );

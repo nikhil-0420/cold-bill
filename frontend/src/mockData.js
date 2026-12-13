@@ -272,14 +272,22 @@ export const mockApi = {
   async disputeDay(id, day) {
     await delay(220);
     const s = shipmentsStore.get(id);
-    if (!s) throw new Error(`Unknown shipment: ${id}`);
+    if (!s) throw Object.assign(new Error(`Unknown shipment: ${id}`), { error: `Unknown shipment: ${id}` });
     const d = s.days.find((item) => item.day === Number(day));
-    if (!d) throw new Error(`Unknown day ${day}`);
+    if (!d) throw Object.assign(new Error(`Unknown day ${day}`), { error: `Unknown day ${day}` });
     if (d.disputed) {
-      throw new Error(`Day ${day} has already been disputed`);
+      throw Object.assign(new Error('Day already disputed'), { error: 'Day already disputed' });
     }
-    if (s.status !== 'billed' && s.status !== 'invoiced') {
-      throw new Error(`Disputes require shipment to be billed or invoiced (current: ${s.status})`);
+    if (s.status === 'created') {
+      throw Object.assign(new Error('Bill the shipment first'), { error: 'Bill the shipment first' });
+    }
+    if (s.status === 'billed') {
+      const msg = 'Finalize the invoice first, then dispute a charge';
+      throw Object.assign(new Error(msg), { error: msg });
+    }
+    if (s.status !== 'invoiced' && s.status !== 'closed') {
+      const msg = `Disputes require an invoiced or closed shipment (current: ${s.status})`;
+      throw Object.assign(new Error(msg), { error: msg });
     }
 
     const before = d.state;
