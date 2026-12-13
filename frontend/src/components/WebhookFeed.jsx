@@ -100,8 +100,8 @@ export function WebhookFeed({ onError }) {
         </div>
       ) : (
         <div className="events-list">
-          {events.map((evt) => (
-            <div key={evt.id} className="glass-card event-row">
+          {events.map((evt, idx) => (
+            <div key={`${evt.id}-${evt.duplicate ? 'dup' : 'orig'}-${idx}`} className="glass-card event-row">
               <div className="event-main">
                 <div className="event-top">
                   <code className="event-type">{evt.type}</code>
