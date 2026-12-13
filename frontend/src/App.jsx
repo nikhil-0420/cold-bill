@@ -97,6 +97,45 @@ function ShipmentDetailRoute({ onError }) {
     };
   }, [id, refreshDetailAndInvoice, onError]);
 
+  // The invoice is usually paid in another tab (Stripe's hosted page), so poll while it is
+  // outstanding and refetch whenever this tab regains focus.
+  const shipmentStatus = selectedShipment?.status;
+  useEffect(() => {
+    if (shipmentStatus !== 'invoiced' && shipmentStatus !== 'closed') return undefined;
+    let active = true;
+    let inFlight = false;
+    const refetch = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const [shipment, inv] = await Promise.all([
+          api.getShipment(id),
+          api.getInvoicePreview(id),
+        ]);
+        if (!active) return;
+        setSelectedShipment(shipment);
+        setInvoice(inv);
+      } catch {
+        // transient errors are ignored; the next tick retries
+      } finally {
+        inFlight = false;
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refetch();
+    };
+    const timer =
+      shipmentStatus === 'invoiced' ? setInterval(refetch, 3000) : null;
+    window.addEventListener('focus', refetch);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      if (timer) clearInterval(timer);
+      window.removeEventListener('focus', refetch);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [id, shipmentStatus]);
+
   const handleSelectDay = async (day) => {
     onError(null);
     setSelectedDay(day);

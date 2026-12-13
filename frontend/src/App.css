@@ -378,6 +378,10 @@
   color: var(--text-soft);
 }
 
+.total-row.credit strong {
+  color: #5EE6A8;
+}
+
 .total-row.due {
   font-size: 1.15rem;
   color: var(--text);

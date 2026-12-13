@@ -42,6 +42,13 @@ export function InvoicePanel({
   }
 
   const canFinalize = invoice.status === 'preview';
+  const isPaid = invoice.status === 'paid';
+  // Stripe keeps amount_due at the original figure after payment; a paid invoice owes nothing.
+  const amountDueCents = isPaid ? 0 : invoice.amount_due_cents;
+  const creditedCents = (invoice.credit_notes || []).reduce(
+    (sum, cn) => sum + cn.amount_cents,
+    0
+  );
 
   return (
     <div className="glass-card panel-card">
@@ -87,9 +94,15 @@ export function InvoicePanel({
           <span>Invoice Total</span>
           <strong>{formatUsd(invoice.total_cents)}</strong>
         </div>
+        {creditedCents > 0 && (
+          <div className="total-row credit">
+            <span>Credit note</span>
+            <strong>-{formatUsd(creditedCents)}</strong>
+          </div>
+        )}
         <div className="total-row due">
           <span>Amount Due</span>
-          <strong>{formatUsd(invoice.amount_due_cents)}</strong>
+          <strong>{formatUsd(amountDueCents)}</strong>
         </div>
       </div>
 
@@ -140,9 +153,9 @@ export function InvoicePanel({
               href={invoice.hosted_invoice_url}
               target="_blank"
               rel="noreferrer"
-              className="cb-btn cb-btn--rose"
+              className={`cb-btn ${isPaid ? 'cb-btn--glass' : 'cb-btn--rose'}`}
             >
-              <span>Pay invoice</span>
+              <span>{isPaid ? 'View receipt' : 'Pay invoice'}</span>
               <ArrowUpRightIcon size={15} />
             </a>
           )}
