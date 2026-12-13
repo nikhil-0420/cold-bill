@@ -1,6 +1,9 @@
 """ColdBill FastAPI backend."""
 
 import os
+import threading
+import time
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -9,9 +12,15 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from evidence import (
+    hash_shipment,
+    render_404_page,
+    render_day_evidence_page,
+    render_shipment_evidence_page,
+)
 from models import (
     CreateShipmentRequest,
     DisputeResult,
@@ -31,7 +40,10 @@ from stripe_service import (
 )
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+BACKEND_ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
+if BACKEND_ENV_PATH.exists():
+    load_dotenv(dotenv_path=BACKEND_ENV_PATH, override=True)
 
 stripe_key = os.getenv("STRIPE_SECRET_KEY", "")
 if stripe_key and stripe_key.startswith("sk_test_"):
@@ -44,7 +56,88 @@ class ApiError(Exception):
         self.message = message
 
 
-app = FastAPI(title="ColdBill API")
+EXPECTED_DEMO_TOTALS: dict[str, int] = {
+    "clean": 20000,
+    "excursion": 17000,
+    "gap": 20000,
+}
+
+
+def _prebill_seeded_shipments() -> None:
+    """Background task to pre-bill and pre-finalize the 3 seeded demo shipments."""
+    t0 = time.monotonic()
+    deadline = t0 + 180.0
+    seeded_ids = list(store.shipments.keys())[:3]
+
+    # Fast path on restart when all seeded shipments are already invoiced/closed
+    if seeded_ids and all(
+        store.shipments[sid].status in ("invoiced", "closed")
+        and store.shipments[sid].stripe.invoice_id
+        for sid in seeded_ids
+    ):
+        for sid in seeded_ids:
+            shp = store.shipments[sid]
+            print(f"[startup] {shp.id} ({shp.scenario}) already {shp.status}; skipping Stripe creation")
+        elapsed = round(time.monotonic() - t0, 1)
+        print(f"READY FOR DEMO after {elapsed}s")
+        return
+
+    # Pass 1: bill all created shipments first so meter events aggregate in parallel
+    for shp_id in seeded_ids:
+        shp = store.shipments.get(shp_id)
+        if not shp:
+            continue
+        if shp.status == "created":
+            try:
+                print(f"[startup] Pre-billing {shp.id} ({shp.scenario})...")
+                bill_shipment(shp.id)
+                print(f"[startup] Pre-billed {shp.id} -> customer={shp.stripe.customer_id}")
+            except Exception as exc:
+                print(f"[startup] Pre-bill warning for {shp.id}: {exc}")
+
+    # Pass 2: finalize all billed shipments and verify expected totals
+    not_ready: dict[str, str] = {}
+    for shp_id in seeded_ids:
+        shp = store.shipments.get(shp_id)
+        if not shp:
+            continue
+        if time.monotonic() > deadline:
+            not_ready[shp_id] = "3-minute warm-up deadline exceeded before finalization"
+            continue
+        try:
+            if shp.status == "billed":
+                print(f"[startup] Pre-finalizing {shp.id} ({shp.scenario})...")
+                view = finalize_invoice(shp.id)
+                print(f"[startup] Pre-finalized {shp.id} -> invoice={shp.stripe.invoice_id} total={view.total_cents}")
+            else:
+                view = invoice_preview(shp.id)
+            expected = EXPECTED_DEMO_TOTALS.get(shp.scenario, 20000)
+            if view.total_cents != expected:
+                not_ready[shp_id] = f"total_cents={view.total_cents} != expected {expected}"
+        except Exception as exc:
+            not_ready[shp_id] = str(exc)
+
+    elapsed = round(time.monotonic() - t0, 1)
+    if not_ready:
+        for sid, reason in not_ready.items():
+            shp = store.shipments.get(sid)
+            scen = shp.scenario if shp else "unknown"
+            print(f"[startup] NOT READY after {elapsed}s: {sid} ({scen}) - {reason}")
+    else:
+        print(f"READY FOR DEMO after {elapsed}s")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if stripe.api_key:
+        thread = threading.Thread(target=_prebill_seeded_shipments, daemon=True)
+        thread.start()
+    else:
+        print("[startup] STRIPE_SECRET_KEY not set; skipping background pre-bill")
+    yield
+
+
+app = FastAPI(title="ColdBill API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -67,6 +160,12 @@ async def http_exception_handler(_request: Request, exc: StarletteHTTPException)
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"error": str(exc.errors())})
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    print(f"[error] Unhandled exception: {type(exc).__name__}: {exc}")
+    return JSONResponse(status_code=500, content={"error": "Internal server error"})
 
 
 api = APIRouter(prefix="/api")
@@ -142,6 +241,7 @@ def bill_shipment(shipment_id: str) -> Shipment:
     shipment.stripe.customer_id = customer_id
     shipment.stripe.subscription_id = subscription_id
     shipment.status = "billed"
+    store.save()
     return shipment
 
 
@@ -164,13 +264,19 @@ def finalize_invoice(shipment_id: str) -> InvoiceView:
         raise ApiError(409, f"Cannot finalize shipment in status '{shipment.status}'")
 
     try:
-        view, invoice_id = finalize_shipment_invoice(shipment, store.credit_notes[shipment_id])
+        evidence_sha256 = hash_shipment(store.readings[shipment_id])
+        view, invoice_id = finalize_shipment_invoice(
+            shipment,
+            store.credit_notes[shipment_id],
+            evidence_sha256=evidence_sha256,
+        )
     except stripe.StripeError as exc:
         raise ApiError(502, f"Stripe finalize failed: {exc.user_message or str(exc)}") from exc
 
     shipment.stripe.invoice_id = invoice_id
     shipment.stripe.hosted_invoice_url = view.hosted_invoice_url
     shipment.status = "invoiced"
+    store.save()
     return view
 
 
@@ -179,25 +285,28 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
     shipment = _require_shipment(shipment_id)
     if day_num < 1 or day_num > 5:
         raise ApiError(404, f"Unknown day {day_num} for shipment {shipment_id}")
-    if shipment.status != "invoiced" or not shipment.stripe.invoice_id:
-        raise ApiError(409, f"Cannot dispute shipment in status '{shipment.status}'")
+    if shipment.status == "created":
+        raise ApiError(409, "Bill the shipment first")
+    if shipment.status == "billed":
+        raise ApiError(409, "Finalize the invoice first, then dispute a charge")
+    if shipment.status not in ("invoiced", "closed") or not shipment.stripe.invoice_id:
+        raise ApiError(409, "Finalize the invoice first, then dispute a charge")
 
     day_obj = shipment.days[day_num - 1]
     if day_obj.disputed:
-        raise ApiError(409, f"Day {day_num} has already been disputed")
+        raise ApiError(409, "Day already disputed")
 
     before = day_obj.state
 
     # Apply logger backfill for `gap` scenario day 4 when re-verifying
     if shipment.scenario == "gap" and day_num == 4 and len(store.readings[shipment_id][4]) == 0:
+        store.original_readings.setdefault(shipment_id, {})[4] = list(
+            store.readings[shipment_id][4]
+        )
         store.readings[shipment_id][4] = generate_backfill_day4(store.start_dates[shipment_id])
 
     day_readings = store.readings[shipment_id].get(day_num, [])
     after, out_minutes, count = classify_day(day_readings)
-    day_obj.state = after
-    day_obj.out_of_range_minutes = out_minutes
-    day_obj.readings_count = count
-    day_obj.disputed = True
 
     if day_obj.billed_as == "in_range" and after == "out_of_range":
         reason_text = (
@@ -208,7 +317,12 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
             cn = issue_dispute_credit_note(shipment, day_num, reason_text)
         except stripe.StripeError as exc:
             raise ApiError(502, f"Stripe credit note failed: {exc.user_message or str(exc)}") from exc
+        day_obj.state = after
+        day_obj.out_of_range_minutes = out_minutes
+        day_obj.readings_count = count
+        day_obj.disputed = True
         store.credit_notes[shipment_id].append(cn)
+        store.save()
         return DisputeResult(
             outcome="upheld",
             reason=reason_text,
@@ -219,6 +333,11 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
             credit_note=cn,
         )
 
+    day_obj.state = after
+    day_obj.out_of_range_minutes = out_minutes
+    day_obj.readings_count = count
+    day_obj.disputed = True
+    store.save()
     reason_text = (
         f"Re-verified raw readings ({out_minutes or 0} min outside 2.0-8.0 C); "
         f"billed state '{day_obj.billed_as}' stands."
@@ -265,6 +384,7 @@ def _handle_stripe_event(event: dict | stripe.Event) -> bool:
                 duplicate=True,
             )
         )
+        store.save()
         return True
 
     store.processed_event_ids.add(event_id)
@@ -285,6 +405,7 @@ def _handle_stripe_event(event: dict | stripe.Event) -> bool:
             duplicate=False,
         )
     )
+    store.save()
     return False
 
 
@@ -320,3 +441,41 @@ async def stripe_webhook(request: Request) -> dict[str, bool]:
 
 
 app.include_router(api)
+
+
+@app.get("/evidence/{shipment_id}", response_class=HTMLResponse)
+def evidence_shipment_page(shipment_id: str) -> HTMLResponse:
+    shipment = store.shipments.get(shipment_id)
+    if not shipment:
+        return HTMLResponse(
+            content=render_404_page("Shipment Not Found", f"Unknown shipment: {shipment_id}"),
+            status_code=404,
+        )
+    return HTMLResponse(
+        content=render_shipment_evidence_page(shipment, store.readings[shipment_id]),
+        status_code=200,
+    )
+
+
+@app.get("/evidence/{shipment_id}/{day_num}", response_class=HTMLResponse)
+def evidence_day_page(shipment_id: str, day_num: int) -> HTMLResponse:
+    shipment = store.shipments.get(shipment_id)
+    if not shipment:
+        return HTMLResponse(
+            content=render_404_page("Shipment Not Found", f"Unknown shipment: {shipment_id}"),
+            status_code=404,
+        )
+    if day_num < 1 or day_num > 5:
+        return HTMLResponse(
+            content=render_404_page("Day Not Found", f"Invalid day {day_num} for {shipment_id}"),
+            status_code=404,
+        )
+    day_obj = shipment.days[day_num - 1]
+    readings = store.readings[shipment_id].get(day_num, [])
+    orig = store.original_readings.get(shipment_id, {}).get(day_num)
+    if orig is None and shipment.scenario == "gap" and day_num == 4 and day_obj.disputed:
+        orig = []
+    return HTMLResponse(
+        content=render_day_evidence_page(shipment, day_obj, readings, original_readings=orig),
+        status_code=200,
+    )

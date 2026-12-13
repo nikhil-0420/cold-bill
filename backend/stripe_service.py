@@ -7,6 +7,7 @@ from typing import Optional
 
 import stripe
 
+from evidence import get_public_base_url
 from models import CreditNote, InvoiceLine, InvoiceView, Shipment
 
 RUN_ID = uuid.uuid4().hex[:6]
@@ -30,6 +31,7 @@ class CatalogIds:
 
 
 _catalog: Optional[CatalogIds] = None
+_preview_cache: dict[str, InvoiceView] = {}
 
 
 def _ensure_catalog() -> CatalogIds:
@@ -132,28 +134,35 @@ def _ensure_catalog() -> CatalogIds:
 def create_customer_and_subscription(shipment: Shipment) -> tuple[str, str]:
     """Create a Stripe Customer (with export-compliant billing address) and send_invoice Subscription."""
     cat = _ensure_catalog()
-    customer = stripe.Customer.create(
-        name=f"Importer for {shipment.name}",
-        email=f"importer+{shipment.id}@coldbill.example.com",
-        address={
-            "line1": "123 Harbor Way",
-            "city": "Boston",
-            "state": "MA",
-            "postal_code": "02110",
-            "country": "US",
-        },
-        metadata={"shipment_id": shipment.id},
-        idempotency_key=f"cust-{RUN_ID}-{shipment.id}",
-    )
-    subscription = stripe.Subscription.create(
-        customer=customer.id,
-        items=[{"price": cat.price_in_id}, {"price": cat.price_out_id}],
-        collection_method="send_invoice",
-        days_until_due=30,
-        metadata={"shipment_id": shipment.id},
-        idempotency_key=f"sub-{RUN_ID}-{shipment.id}",
-    )
-    return customer.id, subscription.id
+    customer_id = shipment.stripe.customer_id
+    if not customer_id:
+        customer = stripe.Customer.create(
+            name=f"Importer for {shipment.name}",
+            email=f"importer+{shipment.id}@coldbill.example.com",
+            address={
+                "line1": "123 Harbor Way",
+                "city": "Boston",
+                "state": "MA",
+                "postal_code": "02110",
+                "country": "US",
+            },
+            metadata={"shipment_id": shipment.id},
+            idempotency_key=f"cust-{RUN_ID}-{shipment.id}",
+        )
+        customer_id = customer.id
+
+    subscription_id = shipment.stripe.subscription_id
+    if not subscription_id:
+        subscription = stripe.Subscription.create(
+            customer=customer_id,
+            items=[{"price": cat.price_in_id}, {"price": cat.price_out_id}],
+            collection_method="send_invoice",
+            days_until_due=30,
+            metadata={"shipment_id": shipment.id},
+            idempotency_key=f"sub-{RUN_ID}-{shipment.id}",
+        )
+        subscription_id = subscription.id
+    return customer_id, subscription_id
 
 
 def send_day_meter_event(
@@ -224,7 +233,7 @@ def _map_stripe_lines(stripe_inv: stripe.Invoice) -> list[InvoiceLine]:
 
 def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> InvoiceView:
     """Return InvoiceView for a billed, invoiced, or closed shipment."""
-    evidence_url = f"http://localhost:5173/shipments/{shipment.id}"
+    evidence_url = f"{get_public_base_url()}/evidence/{shipment.id}"
 
     if shipment.stripe.invoice_id:
         inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
@@ -239,6 +248,10 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
             evidence_url=evidence_url,
         )
 
+    if shipment.id in _preview_cache:
+        print(f"PREVIEW FROM STRIPE shipment={shipment.id}")
+        return _preview_cache[shipment.id]
+
     preview = stripe.Invoice.create_preview(
         customer=shipment.stripe.customer_id,
         subscription=shipment.stripe.subscription_id,
@@ -248,19 +261,25 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
     # Stripe meter aggregation is async (~30-45s). Use Stripe's lines once aggregated,
     # otherwise return the classified day breakdown so the preview never shows $0.00.
     if int(preview.total) >= expected_total and expected_total > 0:
-        lines = _map_stripe_lines(preview)
-        total_cents = int(preview.total)
-        amount_due_cents = int(preview.amount_due)
-    else:
-        lines = expected_lines
-        total_cents = expected_total
-        amount_due_cents = expected_total
+        print(f"PREVIEW FROM STRIPE shipment={shipment.id}")
+        view = InvoiceView(
+            status="preview",
+            lines=_map_stripe_lines(preview),
+            total_cents=int(preview.total),
+            amount_due_cents=int(preview.amount_due),
+            credit_notes=credit_notes,
+            hosted_invoice_url=None,
+            evidence_url=evidence_url,
+        )
+        _preview_cache[shipment.id] = view
+        return view
 
+    print(f"PREVIEW FALLBACK shipment={shipment.id}")
     return InvoiceView(
         status="preview",
-        lines=lines,
-        total_cents=total_cents,
-        amount_due_cents=amount_due_cents,
+        lines=expected_lines,
+        total_cents=expected_total,
+        amount_due_cents=expected_total,
         credit_notes=credit_notes,
         hosted_invoice_url=None,
         evidence_url=evidence_url,
@@ -268,10 +287,40 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
 
 
 def finalize_shipment_invoice(
-    shipment: Shipment, credit_notes: list[CreditNote]
+    shipment: Shipment,
+    credit_notes: list[CreditNote],
+    evidence_sha256: str = "",
 ) -> tuple[InvoiceView, str]:
     """Wait briefly for meter aggregation if needed, bill now, attach evidence, and finalize."""
-    evidence_url = f"http://localhost:5173/shipments/{shipment.id}"
+    evidence_url = f"{get_public_base_url()}/evidence/{shipment.id}"
+    if shipment.stripe.invoice_id:
+        existing_inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
+        if evidence_sha256 and not (existing_inv.metadata and existing_inv.metadata.get("evidence_sha256")):
+            try:
+                stripe.Invoice.modify(
+                    existing_inv.id,
+                    metadata={
+                        "evidence_url": evidence_url,
+                        "evidence_sha256": evidence_sha256,
+                        "shipment_id": shipment.id,
+                    },
+                )
+            except stripe.StripeError as exc:
+                print(f"[stripe] Could not update metadata on finalized invoice {existing_inv.id}: {exc}")
+        status = existing_inv.status if existing_inv.status in ("open", "paid", "void") else "open"
+        return (
+            InvoiceView(
+                status=status,
+                lines=_map_stripe_lines(existing_inv),
+                total_cents=int(existing_inv.total),
+                amount_due_cents=int(existing_inv.amount_due),
+                credit_notes=credit_notes,
+                hosted_invoice_url=existing_inv.hosted_invoice_url,
+                evidence_url=evidence_url,
+            ),
+            existing_inv.id,
+        )
+
     _, expected_total = _expected_lines_from_shipment(shipment)
 
     # Poll Invoice.create_preview so meter events are aggregated before invoicing
@@ -294,8 +343,12 @@ def finalize_shipment_invoice(
     stripe.Invoice.modify(
         draft_inv_id,
         description=f"Cold-chain shipment billing for {shipment.name} ({shipment.id})",
-        metadata={"evidence_url": evidence_url, "shipment_id": shipment.id},
-        footer=f"Cold-chain logger evidence: {evidence_url}",
+        metadata={
+            "evidence_url": evidence_url,
+            "evidence_sha256": evidence_sha256,
+            "shipment_id": shipment.id,
+        },
+        footer=f"Cold-chain logger evidence: {evidence_url} (SHA-256: {evidence_sha256[:16]}...)",
         idempotency_key=f"fin-mod-{RUN_ID}-{shipment.id}",
     )
     final_inv = stripe.Invoice.finalize_invoice(
@@ -321,14 +374,21 @@ def issue_dispute_credit_note(
     reason_text: str,
 ) -> CreditNote:
     """Issue a $30.00 Stripe CreditNote on the finalized invoice for an upheld day dispute."""
-    cn = stripe.CreditNote.create(
-        invoice=shipment.stripe.invoice_id,
-        amount=DISPUTE_CREDIT_CENTS,
-        reason="product_unsatisfactory",
-        memo=f"Day {day_num} dispute upheld: {reason_text}",
-        metadata={"shipment_id": shipment.id, "day": str(day_num)},
-        idempotency_key=f"cn-{RUN_ID}-{shipment.id}-d{day_num}",
-    )
+    inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
+    kwargs: dict = {
+        "invoice": shipment.stripe.invoice_id,
+        "amount": DISPUTE_CREDIT_CENTS,
+        "reason": "product_unsatisfactory",
+        "memo": f"Day {day_num} dispute upheld: {reason_text}",
+        "metadata": {"shipment_id": shipment.id, "day": str(day_num)},
+        "idempotency_key": f"cn-{RUN_ID}-{shipment.id}-d{day_num}",
+    }
+    if inv.status == "paid":
+        if int(inv.amount_paid or 0) >= DISPUTE_CREDIT_CENTS:
+            kwargs["refund_amount"] = DISPUTE_CREDIT_CENTS
+        else:
+            kwargs["credit_amount"] = DISPUTE_CREDIT_CENTS
+    cn = stripe.CreditNote.create(**kwargs)
     return CreditNote(
         id=cn.id,
         amount_cents=int(cn.amount),
