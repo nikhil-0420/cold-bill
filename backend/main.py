@@ -12,9 +12,15 @@ from dotenv import load_dotenv
 from fastapi import APIRouter, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from evidence import (
+    hash_shipment,
+    render_404_page,
+    render_day_evidence_page,
+    render_shipment_evidence_page,
+)
 from models import (
     CreateShipmentRequest,
     DisputeResult,
@@ -34,7 +40,10 @@ from stripe_service import (
 )
 
 ENV_PATH = Path(__file__).resolve().parent.parent / ".env"
+BACKEND_ENV_PATH = Path(__file__).resolve().parent / ".env"
 load_dotenv(dotenv_path=ENV_PATH)
+if BACKEND_ENV_PATH.exists():
+    load_dotenv(dotenv_path=BACKEND_ENV_PATH, override=True)
 
 stripe_key = os.getenv("STRIPE_SECRET_KEY", "")
 if stripe_key and stripe_key.startswith("sk_test_"):
@@ -255,7 +264,12 @@ def finalize_invoice(shipment_id: str) -> InvoiceView:
         raise ApiError(409, f"Cannot finalize shipment in status '{shipment.status}'")
 
     try:
-        view, invoice_id = finalize_shipment_invoice(shipment, store.credit_notes[shipment_id])
+        evidence_sha256 = hash_shipment(store.readings[shipment_id])
+        view, invoice_id = finalize_shipment_invoice(
+            shipment,
+            store.credit_notes[shipment_id],
+            evidence_sha256=evidence_sha256,
+        )
     except stripe.StripeError as exc:
         raise ApiError(502, f"Stripe finalize failed: {exc.user_message or str(exc)}") from exc
 
@@ -286,6 +300,9 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
 
     # Apply logger backfill for `gap` scenario day 4 when re-verifying
     if shipment.scenario == "gap" and day_num == 4 and len(store.readings[shipment_id][4]) == 0:
+        store.original_readings.setdefault(shipment_id, {})[4] = list(
+            store.readings[shipment_id][4]
+        )
         store.readings[shipment_id][4] = generate_backfill_day4(store.start_dates[shipment_id])
 
     day_readings = store.readings[shipment_id].get(day_num, [])
@@ -424,3 +441,41 @@ async def stripe_webhook(request: Request) -> dict[str, bool]:
 
 
 app.include_router(api)
+
+
+@app.get("/evidence/{shipment_id}", response_class=HTMLResponse)
+def evidence_shipment_page(shipment_id: str) -> HTMLResponse:
+    shipment = store.shipments.get(shipment_id)
+    if not shipment:
+        return HTMLResponse(
+            content=render_404_page("Shipment Not Found", f"Unknown shipment: {shipment_id}"),
+            status_code=404,
+        )
+    return HTMLResponse(
+        content=render_shipment_evidence_page(shipment, store.readings[shipment_id]),
+        status_code=200,
+    )
+
+
+@app.get("/evidence/{shipment_id}/{day_num}", response_class=HTMLResponse)
+def evidence_day_page(shipment_id: str, day_num: int) -> HTMLResponse:
+    shipment = store.shipments.get(shipment_id)
+    if not shipment:
+        return HTMLResponse(
+            content=render_404_page("Shipment Not Found", f"Unknown shipment: {shipment_id}"),
+            status_code=404,
+        )
+    if day_num < 1 or day_num > 5:
+        return HTMLResponse(
+            content=render_404_page("Day Not Found", f"Invalid day {day_num} for {shipment_id}"),
+            status_code=404,
+        )
+    day_obj = shipment.days[day_num - 1]
+    readings = store.readings[shipment_id].get(day_num, [])
+    orig = store.original_readings.get(shipment_id, {}).get(day_num)
+    if orig is None and shipment.scenario == "gap" and day_num == 4 and day_obj.disputed:
+        orig = []
+    return HTMLResponse(
+        content=render_day_evidence_page(shipment, day_obj, readings, original_readings=orig),
+        status_code=200,
+    )

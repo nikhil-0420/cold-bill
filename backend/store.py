@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
+from evidence import get_public_base_url
 from models import CreditNote, Day, Reading, ScenarioType, Shipment, StripeInfo, WebhookEvent
 from readings import classify_day, generate_shipment_readings
 
@@ -24,6 +25,7 @@ class MemoryStore:
         self._lock = threading.RLock()
         self.shipments: dict[str, Shipment] = {}
         self.readings: dict[str, dict[int, list[Reading]]] = {}
+        self.original_readings: dict[str, dict[int, list[Reading]]] = {}
         self.start_dates: dict[str, datetime] = {}
         self.credit_notes: dict[str, list[CreditNote]] = {}
         self.events: list[WebhookEvent] = []
@@ -49,6 +51,13 @@ class MemoryStore:
                         for day, rlist in days_map.items()
                     }
                     for shp_id, days_map in self.readings.items()
+                },
+                "original_readings": {
+                    shp_id: {
+                        str(day): [r.model_dump() for r in rlist]
+                        for day, rlist in days_map.items()
+                    }
+                    for shp_id, days_map in self.original_readings.items()
                 },
                 "start_dates": {k: v.isoformat() for k, v in self.start_dates.items()},
                 "credit_notes": {
@@ -80,6 +89,17 @@ class MemoryStore:
                 }
                 for shp_id, days_map in data.get("readings", {}).items()
             }
+            self.original_readings = {
+                shp_id: {
+                    int(day): [Reading.model_validate(r) for r in rlist]
+                    for day, rlist in days_map.items()
+                }
+                for shp_id, days_map in data.get("original_readings", {}).items()
+            }
+            base_url = get_public_base_url()
+            for shp_id, shp in self.shipments.items():
+                for day_obj in shp.days:
+                    day_obj.evidence_url = f"{base_url}/evidence/{shp_id}/{day_obj.day}"
             self.start_dates = {
                 k: datetime.fromisoformat(v) for k, v in data.get("start_dates", {}).items()
             }
@@ -113,7 +133,7 @@ class MemoryStore:
                         readings_count=count,
                         billed_as=None,
                         disputed=False,
-                        evidence_url=f"http://localhost:8000/api/shipments/{shp_id}/readings?day={day_num}",
+                        evidence_url=f"{get_public_base_url()}/evidence/{shp_id}/{day_num}",
                     )
                 )
 
@@ -128,6 +148,7 @@ class MemoryStore:
             )
             self.shipments[shp_id] = shipment
             self.readings[shp_id] = days_readings
+            self.original_readings[shp_id] = {}
             self.start_dates[shp_id] = start_date
             self.credit_notes[shp_id] = []
             self.save()

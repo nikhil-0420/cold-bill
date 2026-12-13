@@ -7,6 +7,7 @@ from typing import Optional
 
 import stripe
 
+from evidence import get_public_base_url
 from models import CreditNote, InvoiceLine, InvoiceView, Shipment
 
 RUN_ID = uuid.uuid4().hex[:6]
@@ -232,7 +233,7 @@ def _map_stripe_lines(stripe_inv: stripe.Invoice) -> list[InvoiceLine]:
 
 def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> InvoiceView:
     """Return InvoiceView for a billed, invoiced, or closed shipment."""
-    evidence_url = f"http://localhost:5173/shipments/{shipment.id}"
+    evidence_url = f"{get_public_base_url()}/evidence/{shipment.id}"
 
     if shipment.stripe.invoice_id:
         inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
@@ -286,12 +287,26 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
 
 
 def finalize_shipment_invoice(
-    shipment: Shipment, credit_notes: list[CreditNote]
+    shipment: Shipment,
+    credit_notes: list[CreditNote],
+    evidence_sha256: str = "",
 ) -> tuple[InvoiceView, str]:
     """Wait briefly for meter aggregation if needed, bill now, attach evidence, and finalize."""
-    evidence_url = f"http://localhost:5173/shipments/{shipment.id}"
+    evidence_url = f"{get_public_base_url()}/evidence/{shipment.id}"
     if shipment.stripe.invoice_id:
         existing_inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
+        if evidence_sha256 and not (existing_inv.metadata and existing_inv.metadata.get("evidence_sha256")):
+            try:
+                stripe.Invoice.modify(
+                    existing_inv.id,
+                    metadata={
+                        "evidence_url": evidence_url,
+                        "evidence_sha256": evidence_sha256,
+                        "shipment_id": shipment.id,
+                    },
+                )
+            except stripe.StripeError as exc:
+                print(f"[stripe] Could not update metadata on finalized invoice {existing_inv.id}: {exc}")
         status = existing_inv.status if existing_inv.status in ("open", "paid", "void") else "open"
         return (
             InvoiceView(
@@ -328,8 +343,12 @@ def finalize_shipment_invoice(
     stripe.Invoice.modify(
         draft_inv_id,
         description=f"Cold-chain shipment billing for {shipment.name} ({shipment.id})",
-        metadata={"evidence_url": evidence_url, "shipment_id": shipment.id},
-        footer=f"Cold-chain logger evidence: {evidence_url}",
+        metadata={
+            "evidence_url": evidence_url,
+            "evidence_sha256": evidence_sha256,
+            "shipment_id": shipment.id,
+        },
+        footer=f"Cold-chain logger evidence: {evidence_url} (SHA-256: {evidence_sha256[:16]}...)",
         idempotency_key=f"fin-mod-{RUN_ID}-{shipment.id}",
     )
     final_inv = stripe.Invoice.finalize_invoice(
