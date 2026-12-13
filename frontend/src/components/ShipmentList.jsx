@@ -91,7 +91,7 @@ export function ShipmentList({
                     className={`day-pip day-pip--${d.state}`}
                     title={`Day ${d.day} (${d.date}): ${d.state}`}
                   >
-                    D{d.day} · {PIP_LABELS[d.state] || d.state}
+                    D{d.day} {PIP_LABELS[d.state] || d.state}
                   </div>
                 ))}
               </div>

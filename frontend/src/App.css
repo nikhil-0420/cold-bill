@@ -101,17 +101,19 @@
 }
 
 .day-strip {
-  display: flex;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .day-pip {
-  flex: 1;
   text-align: center;
-  padding: 6px 4px;
+  padding: 6px 3px;
   border-radius: 8px;
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
   border: 1px solid transparent;
 }
 
