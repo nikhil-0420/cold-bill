@@ -255,10 +255,12 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
     # Stripe meter aggregation is async (~30-45s). Use Stripe's lines once aggregated,
     # otherwise return the classified day breakdown so the preview never shows $0.00.
     if int(preview.total) >= expected_total and expected_total > 0:
+        print(f"PREVIEW FROM STRIPE shipment={shipment.id}")
         lines = _map_stripe_lines(preview)
         total_cents = int(preview.total)
         amount_due_cents = int(preview.amount_due)
     else:
+        print(f"PREVIEW FALLBACK shipment={shipment.id}")
         lines = expected_lines
         total_cents = expected_total
         amount_due_cents = expected_total
