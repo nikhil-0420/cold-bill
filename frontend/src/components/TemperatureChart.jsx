@@ -182,7 +182,7 @@ export function TemperatureChart({ dayData, readingsPayload, loading }) {
                   x={padLeft - 8}
                   y={y + 5}
                   textAnchor="end"
-                  fontSize="13"
+                  fontSize="14"
                   fontWeight={isBound ? '700' : '500'}
                   fill={isBound ? '#b9f7dc' : 'rgba(255, 255, 255, 0.82)'}
                 >
@@ -203,7 +203,7 @@ export function TemperatureChart({ dayData, readingsPayload, loading }) {
                 x={x}
                 y={height - 10}
                 textAnchor="middle"
-                fontSize="13"
+                fontSize="14"
                 fill="rgba(255, 255, 255, 0.82)"
               >
                 {label}
