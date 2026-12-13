@@ -227,7 +227,7 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
 
     day_obj = shipment.days[day_num - 1]
     if day_obj.disputed:
-        raise ApiError(409, f"Day {day_num} has already been disputed")
+        raise ApiError(409, "Day already disputed")
 
     before = day_obj.state
 
