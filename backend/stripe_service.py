@@ -132,28 +132,35 @@ def _ensure_catalog() -> CatalogIds:
 def create_customer_and_subscription(shipment: Shipment) -> tuple[str, str]:
     """Create a Stripe Customer (with export-compliant billing address) and send_invoice Subscription."""
     cat = _ensure_catalog()
-    customer = stripe.Customer.create(
-        name=f"Importer for {shipment.name}",
-        email=f"importer+{shipment.id}@coldbill.example.com",
-        address={
-            "line1": "123 Harbor Way",
-            "city": "Boston",
-            "state": "MA",
-            "postal_code": "02110",
-            "country": "US",
-        },
-        metadata={"shipment_id": shipment.id},
-        idempotency_key=f"cust-{RUN_ID}-{shipment.id}",
-    )
-    subscription = stripe.Subscription.create(
-        customer=customer.id,
-        items=[{"price": cat.price_in_id}, {"price": cat.price_out_id}],
-        collection_method="send_invoice",
-        days_until_due=30,
-        metadata={"shipment_id": shipment.id},
-        idempotency_key=f"sub-{RUN_ID}-{shipment.id}",
-    )
-    return customer.id, subscription.id
+    customer_id = shipment.stripe.customer_id
+    if not customer_id:
+        customer = stripe.Customer.create(
+            name=f"Importer for {shipment.name}",
+            email=f"importer+{shipment.id}@coldbill.example.com",
+            address={
+                "line1": "123 Harbor Way",
+                "city": "Boston",
+                "state": "MA",
+                "postal_code": "02110",
+                "country": "US",
+            },
+            metadata={"shipment_id": shipment.id},
+            idempotency_key=f"cust-{RUN_ID}-{shipment.id}",
+        )
+        customer_id = customer.id
+
+    subscription_id = shipment.stripe.subscription_id
+    if not subscription_id:
+        subscription = stripe.Subscription.create(
+            customer=customer_id,
+            items=[{"price": cat.price_in_id}, {"price": cat.price_out_id}],
+            collection_method="send_invoice",
+            days_until_due=30,
+            metadata={"shipment_id": shipment.id},
+            idempotency_key=f"sub-{RUN_ID}-{shipment.id}",
+        )
+        subscription_id = subscription.id
+    return customer_id, subscription_id
 
 
 def send_day_meter_event(
@@ -272,6 +279,22 @@ def finalize_shipment_invoice(
 ) -> tuple[InvoiceView, str]:
     """Wait briefly for meter aggregation if needed, bill now, attach evidence, and finalize."""
     evidence_url = f"http://localhost:5173/shipments/{shipment.id}"
+    if shipment.stripe.invoice_id:
+        existing_inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
+        status = existing_inv.status if existing_inv.status in ("open", "paid", "void") else "open"
+        return (
+            InvoiceView(
+                status=status,
+                lines=_map_stripe_lines(existing_inv),
+                total_cents=int(existing_inv.total),
+                amount_due_cents=int(existing_inv.amount_due),
+                credit_notes=credit_notes,
+                hosted_invoice_url=existing_inv.hosted_invoice_url,
+                evidence_url=evidence_url,
+            ),
+            existing_inv.id,
+        )
+
     _, expected_total = _expected_lines_from_shipment(shipment)
 
     # Poll Invoice.create_preview so meter events are aggregated before invoicing

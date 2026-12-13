@@ -1,6 +1,8 @@
 """ColdBill FastAPI backend."""
 
 import os
+import threading
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -44,7 +46,40 @@ class ApiError(Exception):
         self.message = message
 
 
-app = FastAPI(title="ColdBill API")
+def _prebill_seeded_shipments() -> None:
+    """Background task to pre-bill and pre-finalize the 3 seeded demo shipments."""
+    seeded_ids = list(store.shipments.keys())[:3]
+    for shp_id in seeded_ids:
+        shp = store.shipments.get(shp_id)
+        if not shp:
+            continue
+        if shp.status in ("invoiced", "closed"):
+            print(f"[startup] {shp.id} ({shp.scenario}) already {shp.status}; skipping Stripe creation")
+            continue
+        try:
+            if shp.status == "created":
+                print(f"[startup] Pre-billing {shp.id} ({shp.scenario})...")
+                bill_shipment(shp.id)
+                print(f"[startup] Pre-billed {shp.id} -> customer={shp.stripe.customer_id}")
+            if shp.status == "billed":
+                print(f"[startup] Pre-finalizing {shp.id} ({shp.scenario})...")
+                finalize_invoice(shp.id)
+                print(f"[startup] Pre-finalized {shp.id} -> invoice={shp.stripe.invoice_id}")
+        except Exception as exc:
+            print(f"[startup] Pre-bill/finalize warning for {shp.id}: {exc}")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if stripe.api_key:
+        thread = threading.Thread(target=_prebill_seeded_shipments, daemon=True)
+        thread.start()
+    else:
+        print("[startup] STRIPE_SECRET_KEY not set; skipping background pre-bill")
+    yield
+
+
+app = FastAPI(title="ColdBill API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -142,6 +177,7 @@ def bill_shipment(shipment_id: str) -> Shipment:
     shipment.stripe.customer_id = customer_id
     shipment.stripe.subscription_id = subscription_id
     shipment.status = "billed"
+    store.save()
     return shipment
 
 
@@ -171,6 +207,7 @@ def finalize_invoice(shipment_id: str) -> InvoiceView:
     shipment.stripe.invoice_id = invoice_id
     shipment.stripe.hosted_invoice_url = view.hosted_invoice_url
     shipment.status = "invoiced"
+    store.save()
     return view
 
 
@@ -209,6 +246,7 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
         except stripe.StripeError as exc:
             raise ApiError(502, f"Stripe credit note failed: {exc.user_message or str(exc)}") from exc
         store.credit_notes[shipment_id].append(cn)
+        store.save()
         return DisputeResult(
             outcome="upheld",
             reason=reason_text,
@@ -219,6 +257,7 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
             credit_note=cn,
         )
 
+    store.save()
     reason_text = (
         f"Re-verified raw readings ({out_minutes or 0} min outside 2.0-8.0 C); "
         f"billed state '{day_obj.billed_as}' stands."
@@ -265,6 +304,7 @@ def _handle_stripe_event(event: dict | stripe.Event) -> bool:
                 duplicate=True,
             )
         )
+        store.save()
         return True
 
     store.processed_event_ids.add(event_id)
@@ -285,6 +325,7 @@ def _handle_stripe_event(event: dict | stripe.Event) -> bool:
             duplicate=False,
         )
     )
+    store.save()
     return False
 
 
