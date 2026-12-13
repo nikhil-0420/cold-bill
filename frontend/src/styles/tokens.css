@@ -1,0 +1,46 @@
+:root {
+  /* Core Brand Palette (from reference swatches) */
+  --lavender-900: #1a0b3d;
+  --lavender: #361968;
+  --violet: #896ede;
+  --rose: #f64763;
+
+  /* Derived Surface & Text Tokens */
+  --violet-300: #b8a6f0;
+  --violet-100: #e8e0fb;
+  --glass: rgba(255, 255, 255, 0.10);
+  --glass-strong: rgba(255, 255, 255, 0.14);
+  --glass-dark: rgba(15, 6, 38, 0.48);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-border-strong: rgba(184, 166, 240, 0.34);
+  --text: #ffffff;
+  --text-soft: rgba(255, 255, 255, 0.82);
+  --text-faint: rgba(255, 255, 255, 0.68);
+
+  /* App Status Colors (paired with text labels) */
+  --status-in-range: #5ee6a8;
+  --status-in-range-bg: rgba(94, 230, 168, 0.15);
+  --status-in-range-border: rgba(94, 230, 168, 0.45);
+
+  --status-provisional: #ffc857;
+  --status-provisional-bg: rgba(255, 200, 87, 0.16);
+  --status-provisional-border: rgba(255, 200, 87, 0.45);
+
+  --status-out-of-range: #f64763;
+  --status-out-of-range-bg: rgba(246, 71, 99, 0.18);
+  --status-out-of-range-border: rgba(246, 71, 99, 0.50);
+
+  /* Typography */
+  --font-sans: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --radius-panel: 28px;
+  --radius-card: 18px;
+  --radius-pill: 999px;
+
+  /* Elevation & Glass */
+  --blur-glass: 20px;
+  --shadow-glass: 0 20px 50px rgba(10, 3, 28, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  --shadow-frame: 0 32px 80px rgba(8, 2, 24, 0.65), 0 0 0 1px rgba(184, 166, 240, 0.24);
+}
