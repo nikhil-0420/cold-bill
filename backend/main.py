@@ -104,6 +104,12 @@ async def validation_exception_handler(_request: Request, exc: RequestValidation
     return JSONResponse(status_code=422, content={"error": str(exc.errors())})
 
 
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    print(f"[error] Unhandled exception: {type(exc).__name__}: {exc}")
+    return JSONResponse(status_code=500, content={"error": "Internal server error"})
+
+
 api = APIRouter(prefix="/api")
 
 
