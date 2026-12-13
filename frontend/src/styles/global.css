@@ -170,8 +170,9 @@ a {
 }
 
 .cb-btn--sm {
-  padding: 7px 14px;
-  font-size: 0.82rem;
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 0.84rem;
 }
 
 /* Status Badges */
@@ -425,9 +426,15 @@ a {
   html {
     scroll-behavior: auto;
   }
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  .hero-ribbon,
+  .hero-orb,
+  .hero-left,
+  .hero-right {
+    animation: none !important;
+  }
+  .landing-section {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
 }

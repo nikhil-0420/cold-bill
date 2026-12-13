@@ -14,8 +14,8 @@
   --glass-border: rgba(255, 255, 255, 0.18);
   --glass-border-strong: rgba(184, 166, 240, 0.34);
   --text: #ffffff;
-  --text-soft: rgba(255, 255, 255, 0.82);
-  --text-faint: rgba(255, 255, 255, 0.68);
+  --text-soft: rgba(255, 255, 255, 0.86);
+  --text-faint: rgba(255, 255, 255, 0.78);
 
   /* App Status Colors (paired with text labels) */
   --status-in-range: #5ee6a8;

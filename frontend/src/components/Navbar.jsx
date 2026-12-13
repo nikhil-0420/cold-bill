@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { USE_MOCK } from '../api.js';
 import { CloseIcon, ColdBillLogo, MenuIcon, ThermometerIcon } from './Icons.jsx';
@@ -6,6 +6,15 @@ import { CloseIcon, ColdBillLogo, MenuIcon, ThermometerIcon } from './Icons.jsx'
 export function Navbar({ variant = 'app' }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') setMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
 
   const isLanding = variant === 'landing';
   const isWebhooks = location.pathname.startsWith('/app/webhooks');
