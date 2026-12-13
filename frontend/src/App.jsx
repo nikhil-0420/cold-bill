@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api } from './api.js';
 import { DisputeResultPanel } from './components/DisputeResultPanel.jsx';
 import { Footer } from './components/Footer.jsx';
@@ -196,6 +196,7 @@ function ShipmentDetailRoute({ onError }) {
 
 export default function App() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [shipments, setShipments] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
   const [creatingScenario, setCreatingScenario] = useState(null);
@@ -213,6 +214,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (location.pathname !== '/app') return undefined;
     let active = true;
     api.listShipments()
       .then((data) => {
@@ -227,7 +229,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [location.pathname]);
 
   const handleCreateShipment = async (scenario) => {
     setError(null);
