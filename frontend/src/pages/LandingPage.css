@@ -354,3 +354,238 @@
     margin: 0 12px;
   }
 }
+
+/* Landing Content Sections */
+.landing-sections {
+  position: relative;
+  z-index: 10;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 64px 32px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 88px;
+}
+
+.landing-section {
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.landing-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.section-eyebrow {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--violet-300);
+  margin-bottom: 10px;
+}
+
+.section-heading {
+  font-size: clamp(1.85rem, 3.2vw, 2.75rem);
+  font-weight: 300;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  max-width: 30ch;
+  margin-bottom: 28px;
+}
+
+.problem-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.problem-card {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.problem-card h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.problem-card p {
+  font-size: 1rem;
+  color: var(--text-soft);
+}
+
+.steps-track {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.steps-track::before {
+  content: '';
+  position: absolute;
+  top: 28px;
+  left: 48px;
+  right: 48px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(184, 166, 240, 0.2), rgba(246, 71, 99, 0.55), rgba(184, 166, 240, 0.2));
+  z-index: 0;
+}
+
+.step-card {
+  position: relative;
+  z-index: 1;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.step-num {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--rose);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px rgba(246, 71, 99, 0.4);
+}
+
+.step-card h3 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.step-card p {
+  font-size: 0.94rem;
+  color: var(--text-soft);
+}
+
+.stripe-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.stripe-card {
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stripe-card h3 {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.stripe-card p {
+  font-size: 0.9rem;
+  color: var(--text-soft);
+}
+
+.sample-invoice-wrap {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 32px;
+  align-items: center;
+}
+
+.sample-invoice-card {
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sample-invoice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.96rem;
+  color: var(--text-soft);
+}
+
+.sample-invoice-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: var(--text);
+  padding-top: 4px;
+}
+
+.sample-invoice-note {
+  font-size: 0.84rem;
+  color: var(--text-faint);
+}
+
+.sample-aside {
+  font-size: clamp(1.35rem, 2.2vw, 1.85rem);
+  font-weight: 300;
+  line-height: 1.3;
+  color: var(--text-soft);
+}
+
+.cta-band {
+  padding: 40px 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.cta-band h2 {
+  font-size: clamp(1.6rem, 2.8vw, 2.3rem);
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  color: var(--text);
+}
+
+@media (max-width: 1080px) {
+  .steps-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .steps-track::before {
+    display: none;
+  }
+  .stripe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .sample-invoice-wrap {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .landing-sections {
+    padding: 40px 18px 32px;
+    gap: 56px;
+  }
+  .problem-grid,
+  .steps-track,
+  .stripe-grid {
+    grid-template-columns: 1fr;
+  }
+  .cta-band {
+    padding: 28px 22px;
+  }
+}
+

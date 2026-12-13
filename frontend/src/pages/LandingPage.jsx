@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Footer } from '../components/Footer.jsx';
 import {
@@ -37,7 +38,76 @@ const STRIP_ITEMS = [
   },
 ];
 
+const HOW_STEPS = [
+  {
+    num: '1',
+    title: 'Log',
+    desc: 'Readings every 30 minutes, safe range 2.0 to 8.0 °C.',
+  },
+  {
+    num: '2',
+    title: 'Verify',
+    desc: 'Each day classified in range, out of range or provisional.',
+  },
+  {
+    num: '3',
+    title: 'Bill',
+    desc: 'One Stripe meter event per day, two usage-based prices.',
+  },
+  {
+    num: '4',
+    title: 'Dispute',
+    desc: 'Re-check the logger data, reverse with a Stripe credit note if it fails.',
+  },
+];
+
+const STRIPE_CARDS = [
+  {
+    title: 'Billing meters',
+    desc: 'Records one idempotent meter event per verified shipment-day.',
+  },
+  {
+    title: 'Usage-based prices',
+    desc: 'Prices in-range days at the full rate and out-of-range days at a discount.',
+  },
+  {
+    title: 'Invoices with evidence links',
+    desc: 'Attaches logger evidence links to finalized send-invoice bills.',
+  },
+  {
+    title: 'Credit notes',
+    desc: 'Reverses upheld disputes directly against the open invoice.',
+  },
+  {
+    title: 'Webhooks with idempotency',
+    desc: 'Tracks processed event IDs so replayed deliveries never double-bill.',
+  },
+];
+
 export function LandingPage() {
+  useEffect(() => {
+    const els = document.querySelectorAll('.landing-section');
+    if (typeof IntersectionObserver === 'undefined') {
+      els.forEach((el) => el.classList.add('is-visible'));
+      return undefined;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12 }
+    );
+
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
+
   const scrollToHow = (e) => {
     e.preventDefault();
     document.getElementById('how')?.scrollIntoView({ behavior: 'smooth' });
@@ -153,6 +223,91 @@ export function LandingPage() {
           </div>
         </section>
       </div>
+
+      <main className="landing-sections">
+        <section id="problem" className="landing-section">
+          <div className="section-eyebrow">The Problem</div>
+          <h2 className="section-heading">
+            Cold-chain buyers pay full price for cargo that warmed up on the way.
+          </h2>
+          <div className="problem-grid">
+            <div className="glass-card glass-card--interactive problem-card">
+              <h3>Importers</h3>
+              <p>They cannot see what happened in transit, only the final bill.</p>
+            </div>
+            <div className="glass-card glass-card--interactive problem-card">
+              <h3>Exporters</h3>
+              <p>They cannot prove the shipment stayed cold when a charge is questioned.</p>
+            </div>
+          </div>
+        </section>
+
+        <section id="how" className="landing-section">
+          <div className="section-eyebrow">How It Works</div>
+          <h2 className="section-heading">
+            Four steps from logger readings to verified billing.
+          </h2>
+          <div className="steps-track">
+            {HOW_STEPS.map((step) => (
+              <div key={step.num} className="glass-card glass-card--interactive step-card">
+                <div className="step-num">{step.num}</div>
+                <h3>{step.title}</h3>
+                <p>{step.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="stripe" className="landing-section">
+          <div className="section-eyebrow">Built on Stripe</div>
+          <h2 className="section-heading">
+            Usage-based billing, evidence-linked invoices, and credit notes.
+          </h2>
+          <div className="stripe-grid">
+            {STRIPE_CARDS.map((card) => (
+              <div key={card.title} className="glass-card glass-card--interactive stripe-card">
+                <h3>{card.title}</h3>
+                <p>{card.desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section id="sample-invoice" className="landing-section">
+          <div className="section-eyebrow">Sample Invoice</div>
+          <div className="sample-invoice-wrap">
+            <div className="glass-card sample-invoice-card">
+              <div className="sample-invoice-row">
+                <span>4 in-range days x $40.00</span>
+                <strong>$160.00</strong>
+              </div>
+              <div className="sample-invoice-row">
+                <span>1 out-of-range day x $10.00</span>
+                <strong>$10.00</strong>
+              </div>
+              <div className="sample-invoice-total">
+                <span>Total</span>
+                <span>$170.00</span>
+              </div>
+              <div className="sample-invoice-note">Sample rates, Stripe test mode</div>
+            </div>
+
+            <p className="sample-aside">
+              Dispute a day and watch it reverse on the invoice.
+            </p>
+          </div>
+        </section>
+
+        <section className="landing-section">
+          <div className="glass-panel cta-band">
+            <h2>See a disputed day get reversed, live.</h2>
+            <Link to="/app" className="cb-btn cb-btn--rose">
+              <span>Open live demo</span>
+              <ArrowUpRightIcon size={16} />
+            </Link>
+          </div>
+        </section>
+      </main>
 
       <Footer />
     </div>
