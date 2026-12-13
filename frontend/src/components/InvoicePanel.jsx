@@ -1,3 +1,4 @@
+import { ArrowUpRightIcon } from './Icons.jsx';
 import { StatusBadge } from './StatusBadge.jsx';
 
 function formatUsd(cents) {
@@ -14,12 +15,12 @@ export function InvoicePanel({
 }) {
   if (shipmentStatus === 'created') {
     return (
-      <div className="card">
+      <div className="glass-card panel-card">
         <div className="panel-header">
-          <h3 className="panel-title">Stripe Invoice</h3>
+          <h2 className="panel-title">Stripe Invoice</h2>
           <StatusBadge value="created" />
         </div>
-        <p style={{ color: '#475569', fontSize: '0.98rem' }}>
+        <p style={{ color: 'var(--text-soft)', fontSize: '0.96rem' }}>
           Click <strong>Bill Shipment</strong> above to classify all 5 days, send Stripe
           meter events, and generate the invoice preview.
         </p>
@@ -29,8 +30,8 @@ export function InvoicePanel({
 
   if (loading && !invoice) {
     return (
-      <div className="card">
-        <h3 className="panel-title">Stripe Invoice</h3>
+      <div className="glass-card panel-card">
+        <h2 className="panel-title">Stripe Invoice</h2>
         <div className="loading-box">Loading invoice preview...</div>
       </div>
     );
@@ -43,19 +44,12 @@ export function InvoicePanel({
   const canFinalize = invoice.status === 'preview';
 
   return (
-    <div className="card">
+    <div className="glass-card panel-card">
       <div className="panel-header">
         <div>
-          <h3 className="panel-title">Stripe Invoice</h3>
+          <h2 className="panel-title">Stripe Invoice</h2>
           {(stripe?.customer_id || stripe?.invoice_id) && (
-            <div
-              style={{
-                fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-                fontSize: '0.82rem',
-                color: '#475569',
-                marginTop: 4,
-              }}
-            >
+            <div className="stripe-ids-mono">
               {stripe?.customer_id && <span>Customer: {stripe.customer_id}</span>}
               {stripe?.customer_id && stripe?.invoice_id && <span> &middot; </span>}
               {stripe?.invoice_id && <span>Invoice: {stripe.invoice_id}</span>}
@@ -101,13 +95,15 @@ export function InvoicePanel({
 
       {invoice.credit_notes && invoice.credit_notes.length > 0 && (
         <div className="credit-notes-box">
-          <div style={{ fontWeight: 700, marginBottom: 6 }}>Credit Notes</div>
+          <div style={{ fontWeight: 600, marginBottom: 6, color: '#b9f7dc' }}>
+            Credit Notes
+          </div>
           {invoice.credit_notes.map((cn) => (
             <div key={cn.id} className="credit-note-row">
               <div>
                 <code>{cn.id}</code> — {cn.reason}
               </div>
-              <strong style={{ color: '#166534' }}>
+              <strong style={{ color: '#5EE6A8' }}>
                 -{formatUsd(cn.amount_cents)}
               </strong>
             </div>
@@ -131,7 +127,7 @@ export function InvoicePanel({
           {canFinalize && (
             <button
               type="button"
-              className="btn btn-primary"
+              className="cb-btn cb-btn--rose"
               disabled={finalizing}
               onClick={onFinalize}
             >
@@ -144,10 +140,10 @@ export function InvoicePanel({
               href={invoice.hosted_invoice_url}
               target="_blank"
               rel="noreferrer"
-              className="btn btn-success"
-              style={{ display: 'inline-block', textDecoration: 'none' }}
+              className="cb-btn cb-btn--rose"
             >
-              Pay invoice &rarr;
+              <span>Pay invoice</span>
+              <ArrowUpRightIcon size={15} />
             </a>
           )}
         </div>

@@ -1,3 +1,4 @@
+import { ClockIcon } from './Icons.jsx';
 import { StatusBadge } from './StatusBadge.jsx';
 
 const BILLED_AS_LABELS = {
@@ -17,7 +18,7 @@ export function ShipmentDetail({
   children,
 }) {
   if (!shipment) {
-    return <div className="card loading-box">Loading shipment details...</div>;
+    return <div className="glass-card loading-box">Loading shipment details...</div>;
   }
 
   const canBill = shipment.status === 'created';
@@ -29,18 +30,18 @@ export function ShipmentDetail({
         <div>
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="cb-btn cb-btn--glass cb-btn--sm"
             onClick={onBack}
-            style={{ marginBottom: 10 }}
+            style={{ marginBottom: 12 }}
           >
             &larr; All Shipments
           </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <h2 className="section-title">{shipment.name}</h2>
+            <h1 className="app-page-title">{shipment.name}</h1>
             <StatusBadge value={shipment.status} />
           </div>
-          <p style={{ color: '#475569', marginTop: 4, fontSize: '0.95rem' }}>
-            ID: <strong>{shipment.id}</strong> &middot; Scenario: <strong>{shipment.scenario}</strong>
+          <p className="app-page-subtitle" style={{ marginTop: 6 }}>
+            ID: <code>{shipment.id}</code> &middot; Scenario: <strong>{shipment.scenario}</strong>
             {shipment.stripe?.customer_id && (
               <> &middot; Customer: <code>{shipment.stripe.customer_id}</code></>
             )}
@@ -50,7 +51,7 @@ export function ShipmentDetail({
         <div className="btn-group">
           <button
             type="button"
-            className="btn btn-primary"
+            className="cb-btn cb-btn--rose"
             disabled={!canBill || billing}
             onClick={onBill}
           >
@@ -69,7 +70,7 @@ export function ShipmentDetail({
           return (
             <div
               key={d.day}
-              className={`day-card ${isSelected ? 'selected' : ''}`}
+              className={`glass-card glass-card--interactive day-card ${isSelected ? 'selected' : ''}`}
               role="button"
               tabIndex={0}
               onClick={() => onSelectDay(d.day)}
@@ -85,21 +86,23 @@ export function ShipmentDetail({
                 <StatusBadge value={d.state} />
               </div>
 
-              <div className="day-date">{d.date}</div>
+              <div className="day-date-row">
+                <span className="day-date">{d.date}</span>
+                <span className="duration-chip">
+                  <ClockIcon size={11} />
+                  <span>
+                    {d.out_of_range_minutes === null
+                      ? 'Pending'
+                      : `${d.out_of_range_minutes} min`}
+                  </span>
+                </span>
+              </div>
 
               <div className="day-stats">
                 <div>
                   Billed as:{' '}
                   <strong>
                     {d.billed_as ? BILLED_AS_LABELS[d.billed_as] || d.billed_as : 'Not billed yet'}
-                  </strong>
-                </div>
-                <div>
-                  Out-of-range:{' '}
-                  <strong>
-                    {d.out_of_range_minutes === null
-                      ? 'No logger data'
-                      : `${d.out_of_range_minutes} min`}
                   </strong>
                 </div>
                 <div>
@@ -113,12 +116,14 @@ export function ShipmentDetail({
                 </div>
               )}
 
-              <div style={{ marginTop: 'auto', paddingTop: 6 }}>
+              <div className="tick-ruler" aria-hidden="true" />
+
+              <div style={{ marginTop: 'auto', paddingTop: 4 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                   {d.disputed ? <StatusBadge value="disputed" /> : <span />}
                   <button
                     type="button"
-                    className="btn btn-secondary btn-sm"
+                    className="cb-btn cb-btn--glass cb-btn--sm"
                     disabled={!canDispute || d.disputed || disputingDay === d.day}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -133,7 +138,7 @@ export function ShipmentDetail({
                   </button>
                 </div>
                 {!canDispute && !d.disputed && (
-                  <div style={{ fontSize: '0.8rem', color: '#64748b', textAlign: 'right', marginTop: 4 }}>
+                  <div className="dispute-hint">
                     Bill the shipment first
                   </div>
                 )}

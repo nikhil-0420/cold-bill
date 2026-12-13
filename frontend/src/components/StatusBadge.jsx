@@ -19,5 +19,5 @@ const LABELS = {
 export function StatusBadge({ value }) {
   if (!value) return null;
   const label = LABELS[value] || value;
-  return <span className={`badge badge-${value}`}>{label}</span>;
+  return <span className={`cb-badge cb-badge--${value}`}>{label}</span>;
 }

@@ -9,25 +9,27 @@ export function DisputeResultPanel({ result, onDismiss }) {
 
   return (
     <div
-      className={`card dispute-result-card ${
+      className={`glass-card dispute-result-card ${
         result.outcome === 'upheld' ? 'dispute-upheld' : 'dispute-rejected'
       }`}
     >
       <div className="panel-header">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <h3 className="panel-title">Dispute Result — Day {result.day}</h3>
+          <h2 className="panel-title">Dispute Result — Day {result.day}</h2>
           <StatusBadge value={result.outcome} />
         </div>
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="cb-btn cb-btn--glass cb-btn--sm"
           onClick={onDismiss}
         >
           Close
         </button>
       </div>
 
-      <p style={{ fontSize: '1rem', marginBottom: 14 }}>{result.reason}</p>
+      <p style={{ fontSize: '0.98rem', marginBottom: 14, color: 'var(--text-soft)' }}>
+        {result.reason}
+      </p>
 
       <div className="dispute-metrics">
         <div className="metric-box">

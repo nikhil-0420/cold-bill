@@ -1,5 +1,11 @@
 import { StatusBadge } from './StatusBadge.jsx';
 
+const PIP_LABELS = {
+  in_range: 'In',
+  out_of_range: 'Out',
+  provisional: 'Prov',
+};
+
 export function ShipmentList({
   shipments,
   loading,
@@ -11,8 +17,8 @@ export function ShipmentList({
     <div>
       <div className="section-header">
         <div>
-          <h2 className="section-title">Shipments</h2>
-          <p style={{ color: '#475569', marginTop: 4 }}>
+          <h1 className="app-page-title">Shipments</h1>
+          <p className="app-page-subtitle">
             Select a shipment to inspect temperature logs, bill days, or handle disputes.
           </p>
         </div>
@@ -20,7 +26,7 @@ export function ShipmentList({
         <div className="btn-group">
           <button
             type="button"
-            className="btn btn-success"
+            className="cb-btn cb-btn--mint"
             disabled={Boolean(creatingScenario)}
             onClick={() => onCreate('clean')}
           >
@@ -28,7 +34,7 @@ export function ShipmentList({
           </button>
           <button
             type="button"
-            className="btn btn-warning"
+            className="cb-btn cb-btn--rose"
             disabled={Boolean(creatingScenario)}
             onClick={() => onCreate('excursion')}
           >
@@ -36,7 +42,7 @@ export function ShipmentList({
           </button>
           <button
             type="button"
-            className="btn btn-primary"
+            className="cb-btn cb-btn--amber"
             disabled={Boolean(creatingScenario)}
             onClick={() => onCreate('gap')}
           >
@@ -46,9 +52,9 @@ export function ShipmentList({
       </div>
 
       {loading && shipments.length === 0 ? (
-        <div className="card loading-box">Loading shipments...</div>
+        <div className="glass-card loading-box">Loading shipments...</div>
       ) : shipments.length === 0 ? (
-        <div className="card loading-box">
+        <div className="glass-card loading-box">
           No shipments yet. Use one of the Simulate buttons above to create one.
         </div>
       ) : (
@@ -56,7 +62,7 @@ export function ShipmentList({
           {shipments.map((s) => (
             <div
               key={s.id}
-              className="shipment-card"
+              className="glass-card glass-card--interactive shipment-card"
               role="button"
               tabIndex={0}
               onClick={() => onSelect(s.id)}
@@ -70,8 +76,8 @@ export function ShipmentList({
               <div className="shipment-card-top">
                 <div>
                   <div className="shipment-name">{s.name}</div>
-                  <div className="shipment-meta" style={{ marginTop: 4 }}>
-                    <span>ID: {s.id}</span>
+                  <div className="shipment-meta">
+                    <span>ID: <code>{s.id}</code></span>
                     <span>Scenario: <strong>{s.scenario}</strong></span>
                   </div>
                 </div>
@@ -82,10 +88,10 @@ export function ShipmentList({
                 {s.days.map((d) => (
                   <div
                     key={d.day}
-                    className={`day-pip ${d.state}`}
+                    className={`day-pip day-pip--${d.state}`}
                     title={`Day ${d.day} (${d.date}): ${d.state}`}
                   >
-                    D{d.day}
+                    D{d.day} · {PIP_LABELS[d.state] || d.state}
                   </div>
                 ))}
               </div>

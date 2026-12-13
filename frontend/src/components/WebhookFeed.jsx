@@ -64,15 +64,15 @@ export function WebhookFeed({ onError }) {
     <div>
       <div className="section-header">
         <div>
-          <h2 className="section-title">Live Stripe Webhook Feed</h2>
-          <p style={{ color: '#475569', marginTop: 4 }}>
+          <h1 className="app-page-title">Live Stripe Webhook Feed</h1>
+          <p className="app-page-subtitle">
             Polling <code>GET /api/events</code> every 3 seconds. Replay any event to verify idempotency.
           </p>
         </div>
 
         <button
           type="button"
-          className="btn btn-secondary"
+          className="cb-btn cb-btn--glass"
           onClick={fetchEvents}
         >
           Refresh Now
@@ -84,7 +84,7 @@ export function WebhookFeed({ onError }) {
           <span>{replayNotice}</span>
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="cb-btn cb-btn--glass cb-btn--sm"
             onClick={() => setReplayNotice(null)}
           >
             Dismiss
@@ -93,15 +93,15 @@ export function WebhookFeed({ onError }) {
       )}
 
       {loading && events.length === 0 ? (
-        <div className="card loading-box">Loading webhook events...</div>
+        <div className="glass-card loading-box">Loading webhook events...</div>
       ) : events.length === 0 ? (
-        <div className="card loading-box">
+        <div className="glass-card loading-box">
           No webhook events recorded yet. Bill or finalize a shipment to generate events.
         </div>
       ) : (
         <div className="events-list">
           {events.map((evt) => (
-            <div key={evt.id} className="card event-row">
+            <div key={evt.id} className="glass-card event-row">
               <div className="event-main">
                 <div className="event-top">
                   <code className="event-type">{evt.type}</code>
@@ -116,7 +116,7 @@ export function WebhookFeed({ onError }) {
 
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="cb-btn cb-btn--glass cb-btn--sm"
                 disabled={replayingId === evt.id}
                 onClick={() => handleReplay(evt.id)}
               >
