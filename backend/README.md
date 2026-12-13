@@ -17,7 +17,8 @@ pip install -r requirements.txt
 
 ## Environment Variables
 
-`.env` lives one level above `backend/` (at the repository root). Copy `.env.example` to `.env` and fill in your Stripe test-mode keys (`STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`). Never commit `.env`.
+- `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` live in `../.env` (one level above `backend/`, copied from `../.env.example`). Never commit `.env`.
+- `PUBLIC_BASE_URL` (default `http://localhost:8000`) can be set in `backend/.env` (see `backend/.env.example`) so `evidence_url` links resolve to the hosted backend URL when deployed.
 
 ## Running the Server
 
@@ -57,6 +58,24 @@ To verify webhooks end-to-end:
 1. Confirm `STRIPE_WEBHOOK_SECRET` in `../.env` matches `stripe listen --print-secret`.
 2. Finalize or pay an invoice (or dispute a day to trigger `credit_note.created`) and check `GET /api/events` for the verified event.
 3. Replay an event via `POST /api/events/{id}/replay` or `stripe events resend <event_id>` and confirm `duplicate: true` with no duplicate state change.
+
+## Evidence Pages (outside `/api`, read-only HTML)
+
+- `GET /evidence/{shipment_id}`: Shipment summary page listing all 5 days, state, `billed_as`, out-of-range minutes, reading count, day hashes, and the shipment-level SHA-256 (SHA-256 over the five day hashes joined in order, also stored in Stripe invoice `metadata.evidence_sha256`).
+- `GET /evidence/{shipment_id}/{day}`: Day detail page with the full 30-minute readings table, out-of-range highlights, and the deterministic `SHA-256 of canonical JSON of readings` (sorted keys, no whitespace). For disputed `gap` days, both the original empty/provisional log and the backfilled log are shown with their respective hashes.
+
+## Smoke Test
+
+Run `smoke_test.py` (stdlib only) against a running backend:
+
+```bash
+cd backend
+python smoke_test.py --base http://localhost:8000
+```
+
+- Requires the backend running (`uvicorn main:app --port 8000`).
+- Takes ~2–3 minutes due to Stripe meter aggregation and invoice finalization.
+- The webhook replay check requires `stripe listen` forwarding to be running (otherwise it prints `SKIP` without failing).
 
 ## API Routes (prefix `/api`)
 
