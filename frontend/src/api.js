@@ -1,6 +1,18 @@
 import { mockApi } from './mockData.js';
 
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+
+function getApiHost() {
+  try {
+    return new URL(API_BASE).hostname;
+  } catch {
+    return '';
+  }
+}
+
+const apiHost = getApiHost();
+const isLocalHost = ['localhost', '127.0.0.1', '::1', '[::1]', ''].includes(apiHost);
+export const API_HOST_LABEL = isLocalHost ? 'Live API' : `Live API \u00b7 ${apiHost}`;
 export const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') === 'true';
 
 async function request(path, options = {}) {

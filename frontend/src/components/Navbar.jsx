@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { USE_MOCK } from '../api.js';
+import { API_HOST_LABEL, USE_MOCK } from '../api.js';
 import { CloseIcon, ColdBillLogo, MenuIcon, ThermometerIcon } from './Icons.jsx';
 
 export function Navbar({ variant = 'app' }) {
@@ -90,7 +90,7 @@ export function Navbar({ variant = 'app' }) {
         <div className="cb-nav-actions">
           {!isLanding && (
             <span className={`cb-mode-pill ${USE_MOCK ? 'cb-mode-pill--mock' : 'cb-mode-pill--live'}`}>
-              {USE_MOCK ? 'Mock Data' : 'Live API :8000'}
+              {USE_MOCK ? 'Mock Data' : API_HOST_LABEL}
             </span>
           )}
 
