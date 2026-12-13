@@ -2,6 +2,7 @@
 
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -46,27 +47,75 @@ class ApiError(Exception):
         self.message = message
 
 
+EXPECTED_DEMO_TOTALS: dict[str, int] = {
+    "clean": 20000,
+    "excursion": 17000,
+    "gap": 20000,
+}
+
+
 def _prebill_seeded_shipments() -> None:
     """Background task to pre-bill and pre-finalize the 3 seeded demo shipments."""
+    t0 = time.monotonic()
+    deadline = t0 + 180.0
     seeded_ids = list(store.shipments.keys())[:3]
+
+    # Fast path on restart when all seeded shipments are already invoiced/closed
+    if seeded_ids and all(
+        store.shipments[sid].status in ("invoiced", "closed")
+        and store.shipments[sid].stripe.invoice_id
+        for sid in seeded_ids
+    ):
+        for sid in seeded_ids:
+            shp = store.shipments[sid]
+            print(f"[startup] {shp.id} ({shp.scenario}) already {shp.status}; skipping Stripe creation")
+        elapsed = round(time.monotonic() - t0, 1)
+        print(f"READY FOR DEMO after {elapsed}s")
+        return
+
+    # Pass 1: bill all created shipments first so meter events aggregate in parallel
     for shp_id in seeded_ids:
         shp = store.shipments.get(shp_id)
         if not shp:
             continue
-        if shp.status in ("invoiced", "closed"):
-            print(f"[startup] {shp.id} ({shp.scenario}) already {shp.status}; skipping Stripe creation")
-            continue
-        try:
-            if shp.status == "created":
+        if shp.status == "created":
+            try:
                 print(f"[startup] Pre-billing {shp.id} ({shp.scenario})...")
                 bill_shipment(shp.id)
                 print(f"[startup] Pre-billed {shp.id} -> customer={shp.stripe.customer_id}")
+            except Exception as exc:
+                print(f"[startup] Pre-bill warning for {shp.id}: {exc}")
+
+    # Pass 2: finalize all billed shipments and verify expected totals
+    not_ready: dict[str, str] = {}
+    for shp_id in seeded_ids:
+        shp = store.shipments.get(shp_id)
+        if not shp:
+            continue
+        if time.monotonic() > deadline:
+            not_ready[shp_id] = "3-minute warm-up deadline exceeded before finalization"
+            continue
+        try:
             if shp.status == "billed":
                 print(f"[startup] Pre-finalizing {shp.id} ({shp.scenario})...")
-                finalize_invoice(shp.id)
-                print(f"[startup] Pre-finalized {shp.id} -> invoice={shp.stripe.invoice_id}")
+                view = finalize_invoice(shp.id)
+                print(f"[startup] Pre-finalized {shp.id} -> invoice={shp.stripe.invoice_id} total={view.total_cents}")
+            else:
+                view = invoice_preview(shp.id)
+            expected = EXPECTED_DEMO_TOTALS.get(shp.scenario, 20000)
+            if view.total_cents != expected:
+                not_ready[shp_id] = f"total_cents={view.total_cents} != expected {expected}"
         except Exception as exc:
-            print(f"[startup] Pre-bill/finalize warning for {shp.id}: {exc}")
+            not_ready[shp_id] = str(exc)
+
+    elapsed = round(time.monotonic() - t0, 1)
+    if not_ready:
+        for sid, reason in not_ready.items():
+            shp = store.shipments.get(sid)
+            scen = shp.scenario if shp else "unknown"
+            print(f"[startup] NOT READY after {elapsed}s: {sid} ({scen}) - {reason}")
+    else:
+        print(f"READY FOR DEMO after {elapsed}s")
 
 
 @asynccontextmanager

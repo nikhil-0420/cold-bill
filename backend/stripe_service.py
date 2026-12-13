@@ -30,6 +30,7 @@ class CatalogIds:
 
 
 _catalog: Optional[CatalogIds] = None
+_preview_cache: dict[str, InvoiceView] = {}
 
 
 def _ensure_catalog() -> CatalogIds:
@@ -246,6 +247,10 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
             evidence_url=evidence_url,
         )
 
+    if shipment.id in _preview_cache:
+        print(f"PREVIEW FROM STRIPE shipment={shipment.id}")
+        return _preview_cache[shipment.id]
+
     preview = stripe.Invoice.create_preview(
         customer=shipment.stripe.customer_id,
         subscription=shipment.stripe.subscription_id,
@@ -256,20 +261,24 @@ def get_invoice_preview(shipment: Shipment, credit_notes: list[CreditNote]) -> I
     # otherwise return the classified day breakdown so the preview never shows $0.00.
     if int(preview.total) >= expected_total and expected_total > 0:
         print(f"PREVIEW FROM STRIPE shipment={shipment.id}")
-        lines = _map_stripe_lines(preview)
-        total_cents = int(preview.total)
-        amount_due_cents = int(preview.amount_due)
-    else:
-        print(f"PREVIEW FALLBACK shipment={shipment.id}")
-        lines = expected_lines
-        total_cents = expected_total
-        amount_due_cents = expected_total
+        view = InvoiceView(
+            status="preview",
+            lines=_map_stripe_lines(preview),
+            total_cents=int(preview.total),
+            amount_due_cents=int(preview.amount_due),
+            credit_notes=credit_notes,
+            hosted_invoice_url=None,
+            evidence_url=evidence_url,
+        )
+        _preview_cache[shipment.id] = view
+        return view
 
+    print(f"PREVIEW FALLBACK shipment={shipment.id}")
     return InvoiceView(
         status="preview",
-        lines=lines,
-        total_cents=total_cents,
-        amount_due_cents=amount_due_cents,
+        lines=expected_lines,
+        total_cents=expected_total,
+        amount_due_cents=expected_total,
         credit_notes=credit_notes,
         hosted_invoice_url=None,
         evidence_url=evidence_url,
