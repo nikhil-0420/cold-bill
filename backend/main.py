@@ -222,8 +222,12 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
     shipment = _require_shipment(shipment_id)
     if day_num < 1 or day_num > 5:
         raise ApiError(404, f"Unknown day {day_num} for shipment {shipment_id}")
-    if shipment.status != "invoiced" or not shipment.stripe.invoice_id:
-        raise ApiError(409, f"Cannot dispute shipment in status '{shipment.status}'")
+    if shipment.status == "created":
+        raise ApiError(409, "Bill the shipment first")
+    if shipment.status == "billed":
+        raise ApiError(409, "Finalize the invoice first, then dispute a charge")
+    if shipment.status not in ("invoiced", "closed") or not shipment.stripe.invoice_id:
+        raise ApiError(409, "Finalize the invoice first, then dispute a charge")
 
     day_obj = shipment.days[day_num - 1]
     if day_obj.disputed:
@@ -237,10 +241,6 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
 
     day_readings = store.readings[shipment_id].get(day_num, [])
     after, out_minutes, count = classify_day(day_readings)
-    day_obj.state = after
-    day_obj.out_of_range_minutes = out_minutes
-    day_obj.readings_count = count
-    day_obj.disputed = True
 
     if day_obj.billed_as == "in_range" and after == "out_of_range":
         reason_text = (
@@ -251,6 +251,10 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
             cn = issue_dispute_credit_note(shipment, day_num, reason_text)
         except stripe.StripeError as exc:
             raise ApiError(502, f"Stripe credit note failed: {exc.user_message or str(exc)}") from exc
+        day_obj.state = after
+        day_obj.out_of_range_minutes = out_minutes
+        day_obj.readings_count = count
+        day_obj.disputed = True
         store.credit_notes[shipment_id].append(cn)
         store.save()
         return DisputeResult(
@@ -263,6 +267,10 @@ def dispute_day(shipment_id: str, day_num: int) -> DisputeResult:
             credit_note=cn,
         )
 
+    day_obj.state = after
+    day_obj.out_of_range_minutes = out_minutes
+    day_obj.readings_count = count
+    day_obj.disputed = True
     store.save()
     reason_text = (
         f"Re-verified raw readings ({out_minutes or 0} min outside 2.0-8.0 C); "

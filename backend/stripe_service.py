@@ -346,14 +346,21 @@ def issue_dispute_credit_note(
     reason_text: str,
 ) -> CreditNote:
     """Issue a $30.00 Stripe CreditNote on the finalized invoice for an upheld day dispute."""
-    cn = stripe.CreditNote.create(
-        invoice=shipment.stripe.invoice_id,
-        amount=DISPUTE_CREDIT_CENTS,
-        reason="product_unsatisfactory",
-        memo=f"Day {day_num} dispute upheld: {reason_text}",
-        metadata={"shipment_id": shipment.id, "day": str(day_num)},
-        idempotency_key=f"cn-{RUN_ID}-{shipment.id}-d{day_num}",
-    )
+    inv = stripe.Invoice.retrieve(shipment.stripe.invoice_id)
+    kwargs: dict = {
+        "invoice": shipment.stripe.invoice_id,
+        "amount": DISPUTE_CREDIT_CENTS,
+        "reason": "product_unsatisfactory",
+        "memo": f"Day {day_num} dispute upheld: {reason_text}",
+        "metadata": {"shipment_id": shipment.id, "day": str(day_num)},
+        "idempotency_key": f"cn-{RUN_ID}-{shipment.id}-d{day_num}",
+    }
+    if inv.status == "paid":
+        if int(inv.amount_paid or 0) >= DISPUTE_CREDIT_CENTS:
+            kwargs["refund_amount"] = DISPUTE_CREDIT_CENTS
+        else:
+            kwargs["credit_amount"] = DISPUTE_CREDIT_CENTS
+    cn = stripe.CreditNote.create(**kwargs)
     return CreditNote(
         id=cn.id,
         amount_cents=int(cn.amount),

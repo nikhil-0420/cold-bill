@@ -60,7 +60,7 @@ class MemoryStore:
                 "processed_event_ids": sorted(self.processed_event_ids),
             }
             tmp_path = STATE_PATH.with_suffix(".tmp")
-            tmp_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+            tmp_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
             tmp_path.replace(STATE_PATH)
 
     def load(self) -> bool:
