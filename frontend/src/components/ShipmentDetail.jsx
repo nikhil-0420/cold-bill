@@ -88,7 +88,15 @@ export function ShipmentDetail({
 
               <div className="day-date-row">
                 <span className="day-date">{d.date}</span>
-                <span className="duration-chip">
+                <span
+                  className={`duration-chip ${
+                    d.state === 'provisional' || d.out_of_range_minutes === null
+                      ? 'duration-chip--amber'
+                      : d.out_of_range_minutes > 0
+                        ? 'duration-chip--rose'
+                        : 'duration-chip--mint'
+                  }`}
+                >
                   <ClockIcon size={11} />
                   <span>
                     {d.out_of_range_minutes === null

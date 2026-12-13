@@ -232,20 +232,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.duration-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  background: var(--rose);
-  color: #ffffff;
-  font-size: 0.74rem;
-  font-weight: 700;
-  padding: 4px 10px;
-  border-radius: var(--radius-pill);
-  box-shadow: 0 4px 14px rgba(246, 71, 99, 0.45);
-  white-space: nowrap;
-}
-
 .tick-ruler {
   height: 8px;
   width: 100%;

@@ -18,6 +18,7 @@
   --text-faint: rgba(255, 255, 255, 0.78);
 
   /* App Status Colors (paired with text labels) */
+  --mint: #5ee6a8;
   --status-in-range: #5ee6a8;
   --status-in-range-bg: rgba(94, 230, 168, 0.15);
   --status-in-range-border: rgba(94, 230, 168, 0.45);

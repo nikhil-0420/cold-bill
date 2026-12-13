@@ -242,7 +242,7 @@ export function LandingPage() {
                       <span className="hero-time-caption">Start</span>
                       <span className="hero-time-val">00:00</span>
                     </div>
-                    <span className="duration-chip">
+                    <span className="duration-chip duration-chip--mint">
                       <ClockIcon size={12} />
                       <span>0 min</span>
                     </span>
@@ -264,7 +264,7 @@ export function LandingPage() {
                       <span className="hero-time-caption">Start</span>
                       <span className="hero-time-val">12:00</span>
                     </div>
-                    <span className="duration-chip">
+                    <span className="duration-chip duration-chip--rose">
                       <ClockIcon size={12} />
                       <span>4h</span>
                     </span>
